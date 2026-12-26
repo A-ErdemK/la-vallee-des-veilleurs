@@ -1,0 +1,171 @@
+class_name Interface extends CanvasLayer
+## Tout l'affichage : titre, conseils, compteur des feux, pause. Dessiné par le code, sans image.
+signal action(nom: String)
+const CREME := Color("fbeedb"); const ORANGE := Color("ffab5e"); const NUIT := Color("1b1726")
+var titre_f: FontFile = load("res://polices/Marcellus-Regular.ttf"); var texte_f: FontFile = load("res://polices/AlegreyaSans-Medium.ttf")
+var racine := Control.new(); var titre := Control.new(); var invite := HBoxContainer.new(); var conseil := HBoxContainer.new(); var phrase := Label.new(); var feux := Control.new(); var compte := Label.new(); var bandes: Array[ColorRect] = []; var voile := ColorRect.new(); var pause := Control.new(); var fin := Control.new(); var elans := Control.new()
+var allumes := 0; var pulsation := 0.0; var reste := 0.0; var nb_elans := 0; var max_elans := 0; var vol := 0.0; var _tw := {}
+
+func _label(t: String, f: Font, s: int, c := CREME, ombre := true) -> Label:
+	var l := Label.new(); l.text = t; var r := LabelSettings.new(); r.font = f; r.font_size = s; r.font_color = c
+	if ombre: r.shadow_color = Color(0.08, 0.05, 0.12, 0.55); r.shadow_size = 10; r.shadow_offset = Vector2(0, 2); r.outline_size = 4; r.outline_color = Color(0.10, 0.06, 0.14, 0.35)
+	l.label_settings = r; l.mouse_filter = Control.MOUSE_FILTER_IGNORE; return l
+func _plein(c: Control) -> Control: c.set_anchors_preset(Control.PRESET_FULL_RECT); c.mouse_filter = Control.MOUSE_FILTER_IGNORE; return c
+static func _t(k: Key) -> String: return OS.get_keycode_string(DisplayServer.keyboard_get_label_from_physical(k))
+static func nom(a: String) -> String:
+	if Touches.manette: return Touches.bouton(a)
+	if a == "deplacer":
+		var s := ""
+		for k in [KEY_W, KEY_A, KEY_S, KEY_D]: s += OS.get_keycode_string(DisplayServer.keyboard_get_label_from_physical(k))
+		return s
+	return {"saute": "Espace", "sprint": "Maj", "roule": "Ctrl", "frappe": "Clic gauche", "forme": "Clic droit", "agir": _t(KEY_E), "vent": _t(KEY_F), "photo": _t(KEY_P), "nuit": _t(KEY_E), "jour": _t(KEY_Q), "cache": _t(KEY_H), "flou": _t(KEY_F), "cadre": _t(KEY_C), "teinte": _t(KEY_G), "heros": _t(KEY_J), "penche_g": _t(KEY_Z), "penche_d": _t(KEY_X), "clic": "Clic", "molette": "Molette", "souris": "Souris", "pause": "Échap", "sortir": _t(KEY_P)}.get(a, a)
+func _input(e: InputEvent) -> void:                                       # clavier ou manette : toutes les touches affichées suivent aussitôt
+	if Touches.regarder(e): for n in get_tree().get_nodes_in_group("touche"): _habiller(n)
+func _habiller(p: PanelContainer) -> void:
+	(p.get_child(0) as Label).text = nom(p.get_meta("a")); (p.get_theme_stylebox("panel") as StyleBoxFlat).set_corner_radius_all(24 if Touches.manette else 8)
+func _cle(a: String) -> PanelContainer: var p := _touche(nom(a)); p.set_meta("a", a); p.add_to_group("touche"); _habiller(p); return p
+func _touche(t: String) -> PanelContainer:
+	var p := PanelContainer.new(); var s := StyleBoxFlat.new(); s.bg_color = Color(CREME, 0.95); s.set_corner_radius_all(8); s.content_margin_left = 14; s.content_margin_right = 14; s.content_margin_top = 3; s.content_margin_bottom = 5; s.border_width_bottom = 4; s.border_color = Color("cbb296"); s.shadow_color = Color(0, 0, 0, 0.25); s.shadow_size = 6
+	p.add_theme_stylebox_override("panel", s); p.add_child(_label(t, texte_f, 32, NUIT, false)); p.size_flags_vertical = Control.SIZE_SHRINK_CENTER; return p
+func _ligne(b: HBoxContainer, morceaux: Array) -> void:                    # « [saute] Texte » : les touches sont entre crochets
+	for c in b.get_children(): b.remove_child(c); c.queue_free()
+	for m in morceaux: b.add_child(_cle(m.substr(1)) if m.begins_with("#") else _label(m, texte_f, 38))
+func fondu(n: CanvasItem, a: float, d := 0.5) -> Tween:
+	if _tw.has(n): (_tw[n] as Tween).kill()
+	if a > 0.0: n.visible = true
+	var t := create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS); t.tween_property(n, "modulate:a", a, d); _tw[n] = t
+	if a <= 0.0: t.tween_callback(func() -> void: n.visible = false)
+	return t
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS; add_child(_plein(racine))
+	for i in 2:
+		var b := ColorRect.new(); b.color = Color.BLACK; b.mouse_filter = Control.MOUSE_FILTER_IGNORE; racine.add_child(b); b.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE if i == 0 else Control.PRESET_BOTTOM_WIDE); bandes.append(b)
+	racine.add_child(_plein(titre)); var v := VBoxContainer.new(); titre.add_child(v); v.set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT); v.offset_left = 130; v.offset_top = -330; v.add_theme_constant_override("separation", -6)
+	v.add_child(_label("La Vallée", titre_f, 132)); v.add_child(_label("des Veilleurs", titre_f, 132)); var es := Control.new(); es.custom_minimum_size.y = 34; v.add_child(es); accroche = _label("Le soir tombe. Rallume les cinq grands feux.", texte_f, 38); v.add_child(accroche); var e2 := Control.new(); e2.custom_minimum_size.y = 40; v.add_child(e2); var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 14); _ligne(h, ["#saute", "pour commencer"]); v.add_child(h); relance = h; var h2 := HBoxContainer.new(); h2.add_theme_constant_override("separation", 14); h2.modulate.a = 0.72; _ligne(h2, ["#pause", "réglages   ", "#vent", "droit à la tour"]); v.add_child(_espace(26)); v.add_child(h2)
+	for x in [[invite, -210.0], [conseil, -120.0]]:
+		var b: HBoxContainer = x[0]; racine.add_child(b); b.alignment = BoxContainer.ALIGNMENT_CENTER; b.add_theme_constant_override("separation", 12); b.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE); b.offset_top = x[1]; b.offset_bottom = x[1] + 60.0; b.modulate.a = 0.0; b.visible = false; b.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var ls := LabelSettings.new(); ls.font = titre_f; ls.font_size = 50; ls.font_color = CREME; ls.shadow_color = Color(0.08, 0.05, 0.12, 0.6); ls.shadow_size = 26; ls.outline_size = 14; ls.outline_color = Color(0.10, 0.05, 0.12, 0.82); phrase.label_settings = ls; phrase.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; phrase.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; racine.add_child(phrase); phrase.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE); phrase.offset_left = 110; phrase.offset_right = -110; phrase.offset_top = -290; phrase.offset_bottom = -200; phrase.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM; phrase.grow_vertical = Control.GROW_DIRECTION_BEGIN; phrase.modulate.a = 0.0
+	racine.add_child(feux); feux.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP); feux.offset_top = 50; feux.offset_bottom = 50; feux.modulate.a = 0.0; feux.draw.connect(_dessine_feux)
+	var cs := LabelSettings.new(); cs.font = texte_f; cs.font_size = 34; cs.font_color = Color("ffe2a8"); cs.shadow_color = Color(0.08, 0.05, 0.12, 0.6); cs.shadow_size = 8; compte.label_settings = cs; racine.add_child(compte); compte.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT); compte.offset_left = -330; compte.offset_right = -60; compte.offset_top = 44; compte.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; compte.modulate.a = 0.0
+	racine.add_child(elans); elans.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM); elans.offset_top = -60; elans.offset_bottom = -60; elans.modulate.a = 0.0; elans.draw.connect(_dessine_elans)
+	racine.add_child(_plein(fin)); fin.visible = false; fin.modulate.a = 0.0
+	voile.color = Color("120e18"); racine.add_child(_plein(voile)); var ch := _label("Le jour se lève sur la vallée…" if au_matin else "Le soir tombe sur la vallée…", titre_f, 44, Color(CREME, 0.8)); voile.add_child(ch); ch.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); ch.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; ch.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; veil.set_anchors_and_offsets_preset(Control.PRESET_CENTER); veil.position.y = 96.0; veil.mouse_filter = Control.MOUSE_FILTER_IGNORE; voile.add_child(veil); veil.draw.connect(func() -> void: _flamme(veil, Vector2.ZERO, 22.0, Color(CREME, 0.30), false); _flamme(veil, Vector2(0, 22.0 * 0.8 * (1.0 - bati)), 22.0 * bati, ORANGE, true); _flamme(veil, Vector2(0, 22.0 * 0.8 - 9.0 * bati), 10.0 * bati, Color("fff0c0"), true)); _pause()
+
+var veil := Control.new(); var bati := 0.02                               # sous le rideau, une petite flamme prend à mesure que la vallée se construit
+func rideau_nu() -> void:
+	for c in voile.get_children(): c.visible = false      # le texte du chargement ne revient pas aux chutes
+func charge(k: float) -> void: bati = k; veil.queue_redraw()
+func _flamme(c: Control, p: Vector2, s: float, col: Color, plein: bool) -> void:
+	var pts := PackedVector2Array(); for i in 25: var a := i * TAU / 24; var y := -cos(a); var x := sin(a) * (0.62 if y > 0 else 0.62 * pow(1.0 + y * 0.92, 0.8)); pts.append(p + Vector2(x, y * (1.25 if y < 0 else 0.8)) * s)
+	if plein: c.draw_colored_polygon(pts.slice(0, 24), col)
+	else: c.draw_polyline(pts, col, 2.5, true)
+func _dessine_feux() -> void:
+	for i in 5:
+		var p := Vector2((i - 2) * 58.0, 0)
+		if i < allumes: feux.draw_circle(p, 25, Color(ORANGE, 0.18)); _flamme(feux, p, 15.0 * (1.0 + (pulsation * 0.6 if i == allumes - 1 else 0.0)), ORANGE, true); _flamme(feux, p + Vector2(0, 4), 7.0, Color("fff0c0"), true)
+		else: _flamme(feux, p, 13.0, Color(CREME, 0.65), false)
+func _dessine_elans() -> void:
+	for i in max_elans: var p := Vector2((i - (max_elans - 1) / 2.0) * 30.0, 0); elans.draw_circle(p, 9, Color(0.1, 0.07, 0.14, 0.45)); elans.draw_circle(p, 6.5 if i < nb_elans else 3.0, ORANGE if i < nb_elans else Color(CREME, 0.5))
+	if rendu > 0.0 and nb_elans > 0: var q := Vector2((nb_elans - 1 - (max_elans - 1) / 2.0) * 30.0, 0); elans.draw_arc(q, 9.0 + 16.0 * (1.0 - rendu), 0.0, TAU, 28, Color("ffe2a0", rendu), 3.0 * rendu + 0.5, true)
+var rendu := 0.0
+func elan_rendu() -> void: rendu = 1.0; create_tween().tween_property(self, "rendu", 0.0, 0.6).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)      # un anneau dit que l'élan est revenu
+func montrer_feux(n: int, d := 6.0) -> void: allumes = n; pulsation = 1.0; feux.visible = true; fondu(feux, 1.0); reste = d
+func conseiller(m: Array, d := 7.0) -> void: _ligne(conseil, m); fondu(conseil, 1.0); _cons += 1; var moi := _cons; await get_tree().create_timer(d, false).timeout; if moi == _cons and conseil.modulate.a > 0.5: fondu(conseil, 0.0)
+func hausser(k: float) -> void: conseil.offset_top = lerpf(-120.0, -262.0 - 100.0 * phrase.modulate.a, k); conseil.offset_bottom = conseil.offset_top + 60.0      # en combat, le conseil passe au-dessus des flammes de vie
+func demander(m: Array) -> void: _ligne(invite, m); fondu(invite, 1.0, 0.2)
+func ne_plus_demander() -> void: fondu(invite, 0.0, 0.2)
+var so: Sons
+func dire(t: String, d := 5.0) -> void:                                # une phrase dite reste affichée au moins le temps de sa voix
+	phrase.text = t
+	if so: d = maxf(d, so.parler(t) + 0.3)
+	fondu(phrase, 1.0, 1.0); _dit += 1; var moi := _dit; await get_tree().create_timer(d, false).timeout; if moi == _dit: fondu(phrase, 0.0, 1.2)
+var _bandeau: Control; var _dit := 0; var _cons := 0
+func forme(rang: String, nom_: String, titre_ := "") -> void:              # le nom d'une forme, posé d'un coup de pinceau
+	if _bandeau and is_instance_valid(_bandeau): _bandeau.queue_free()
+	var c := Control.new(); _bandeau = c; racine.add_child(c); c.mouse_filter = Control.MOUSE_FILTER_IGNORE; c.set_anchors_preset(Control.PRESET_BOTTOM_LEFT); c.offset_left = 60; c.offset_top = -330 if phrase.modulate.a < 0.1 else -500; c.size = Vector2(760, 190); c.rotation = -0.055
+	var f := ColorRect.new(); f.size = Vector2(760, 170); f.mouse_filter = Control.MOUSE_FILTER_IGNORE; var ma := ShaderMaterial.new(); ma.shader = load("res://shaders/nom.gdshader"); f.material = ma; c.add_child(f)
+	var a := _label(titre_ if titre_ != "" else rang, texte_f, 30, ORANGE, false); a.position = Vector2(64, 14); c.add_child(a); var b := _label(nom_, titre_f, 82, CREME, false); b.position = Vector2(60, 42); c.add_child(b); a.modulate.a = 0.0; b.modulate.a = 0.0
+	var t := c.create_tween().set_parallel(); t.tween_method(func(x: float) -> void: ma.set_shader_parameter("pose", x), 0.0, 1.0, 0.16).set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT); t.tween_property(b, "modulate:a", 1.0, 0.06).set_delay(0.05); t.tween_property(b, "position:x", 60.0, 0.5).from(30.0).set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT); t.tween_property(a, "modulate:a", 1.0, 0.10).set_delay(0.12)
+	var d := 1.35 if titre_ == "" else 3.6; t.tween_method(func(x: float) -> void: ma.set_shader_parameter("parti", x), 0.0, 1.0, 0.30).set_delay(d); t.tween_property(a, "modulate:a", 0.0, 0.16).set_delay(d); t.tween_property(b, "modulate:a", 0.0, 0.20).set_delay(d + 0.05); t.chain().tween_callback(c.queue_free)
+func surnom(t: String, d: float) -> void:                                 # sous le nom d'un grand adversaire : une ligne nue, qui respire, sans boîte
+	_cons += 1; fondu(conseil, 0.0, 0.15); var l := _label(t, texte_f, 44, CREME); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; racine.add_child(l); l.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE); l.offset_top = -215; l.offset_bottom = -145; l.modulate.a = 0.0; l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var w := l.create_tween(); w.tween_property(l, "modulate:a", 1.0, 0.35).set_delay(0.45); w.tween_property(l, "modulate:a", 0.0, 0.35).set_delay(d); w.tween_callback(l.queue_free)
+func cinema(oui: bool) -> void:
+	if oui: fondu(conseil, 0.0, 0.3)
+	for i in 2: create_tween().tween_property(bandes[i], "custom_minimum_size:y" if i == 0 else "offset_top", (88.0 if oui else 0.0) if i == 0 else (-88.0 if oui else 0.0), 0.8).set_trans(Tween.TRANS_SINE)
+func noter(t: String) -> void: compte.text = t; compte.visible = true; fondu(compte, 1.0, 0.2); await get_tree().create_timer(4.0).timeout; if compte.text == t: fondu(compte, 0.0, 0.8)
+func compter(n: int, t: int) -> void: compte.text = "%d / %d lucioles" % [n, t]; compte.visible = true; fondu(compte, 1.0, 0.2); await get_tree().create_timer(3.0).timeout; if compte.text.begins_with(str(n) + " "): fondu(compte, 0.0, 0.8)
+var accroche: Label; var relance: HBoxContainer; var au_matin := false
+func se_souvenir(n: int, fini: bool) -> void:                            # le titre dit où l'on en est
+	if n == 0 and not fini: return
+	accroche.text = "Le jour est levé. La vallée est à toi." if fini else ["", "Un feu brûle. Il en reste quatre.", "Deux feux brûlent. Il en reste trois.", "Trois feux brûlent. Il en reste deux.", "Quatre feux brûlent. Il en reste un.", "Les cinq feux brûlent. La tour attend."][n]
+	for c in relance.get_children(): c.queue_free()
+	_ligne(relance, ["#saute", "pour reprendre"])
+func montrer_fin(temps: String, lu: String) -> void:
+	for c in fin.get_children(): c.queue_free()
+	var om := TextureRect.new(); var gd := Gradient.new(); gd.set_color(0, Color(0.07, 0.04, 0.10, 0.72)); gd.set_color(1, Color(0.07, 0.04, 0.10, 0.0)); var gx := GradientTexture2D.new(); gx.gradient = gd; gx.width = 256; gx.height = 4; om.texture = gx; om.stretch_mode = TextureRect.STRETCH_SCALE; om.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; fin.add_child(om); om.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); om.anchor_right = 0.55      # l'ombre d'un côté : le texte se lit sur n'importe quel matin
+	var v := VBoxContainer.new(); fin.add_child(v); v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); v.offset_left = 130; v.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_theme_constant_override("separation", 8)      # à gauche : la tour reste visible
+	var fl := Control.new(); fl.custom_minimum_size = Vector2(300, 70); fl.draw.connect(func() -> void: for i in 5: _flamme(fl, Vector2(22 + i * 52, 40), 17.0, Color("ff8a3c"), true); _flamme(fl, Vector2(22 + i * 52, 45), 8.5, Color("ffe2a8"), true)); v.add_child(fl)      # les cinq feux
+	for x in [["La vallée\nveille à nouveau", titre_f, 96], [temps, texte_f, 40], [lu, texte_f, 32]]: if x[0] != "": var l := _label(x[0], x[1], x[2]); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; v.add_child(l)
+	var es := Control.new(); es.custom_minimum_size.y = 18; v.add_child(es); var mer: Array[Label] = []
+	for x in [["Merci d'avoir veillé avec nous.", texte_f, 36], ["Voix : elevenlabs.io", texte_f, 22]]: var l := _label(x[0], x[1], x[2]); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; l.modulate.a = 0.0; v.add_child(l); mer.append(l)
+	fondu(fin, 1.0, 2.0); var w := create_tween(); w.tween_interval(4.0); for l in mer: w.tween_property(l, "modulate:a", 1.0 if l == mer[0] else 0.75, 1.4)
+
+func _bouton(t: String, a: String) -> Button:
+	var b := Button.new(); b.text = t; b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.add_theme_font_override("font", titre_f); b.add_theme_font_size_override("font_size", 44)
+	for s in ["normal", "hover", "pressed", "focus"]: b.add_theme_stylebox_override(s, StyleBoxEmpty.new())
+	b.add_theme_color_override("font_color", Color(CREME, 0.75)); b.add_theme_color_override("font_hover_color", ORANGE); b.add_theme_color_override("font_focus_color", ORANGE); b.add_theme_color_override("font_pressed_color", CREME); b.pressed.connect(func() -> void: action.emit(a)); b.mouse_entered.connect(b.grab_focus); return b
+func _ligne_r(t: String) -> HBoxContainer: var h := HBoxContainer.new(); h.custom_minimum_size.y = 46; h.add_theme_constant_override("separation", 26); var l := _label(t, texte_f, 32, Color(CREME, 0.85), false); l.custom_minimum_size.x = 230; h.add_child(l); return h
+func _suivre(c: Control, l: Label) -> void:                              # la ligne choisie s'éclaire
+	c.focus_entered.connect(func() -> void: l.label_settings.font_color = ORANGE); c.focus_exited.connect(func() -> void: l.label_settings.font_color = Color(CREME, 0.85)); if not c.mouse_entered.is_connected(c.grab_focus): c.mouse_entered.connect(c.grab_focus)
+func _rond(r: int, c: Color) -> ImageTexture:
+	var im := Image.create(r * 2, r * 2, false, Image.FORMAT_RGBA8)
+	for y in r * 2: for x in r * 2: im.set_pixel(x, y, Color(c, clampf(r - 1.0 - Vector2(x + 0.5 - r, y + 0.5 - r).length(), 0.0, 1.0)))
+	return ImageTexture.create_from_image(im)
+func _reglage(t: String, a: String, v: float) -> HBoxContainer:
+	var h := _ligne_r(t); var s := HSlider.new(); s.min_value = 0.0; s.max_value = 1.0; s.step = 0.05; s.value = v; s.custom_minimum_size = Vector2(300, 40); s.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	for x in [["slider", Color(CREME, 0.22)], ["grabber_area", ORANGE], ["grabber_area_highlight", ORANGE]]: var b := StyleBoxFlat.new(); b.bg_color = x[1]; b.set_corner_radius_all(4); b.content_margin_top = 4; b.content_margin_bottom = 4; s.add_theme_stylebox_override(x[0], b)
+	s.add_theme_stylebox_override("focus", StyleBoxEmpty.new()); s.add_theme_icon_override("grabber", _rond(11, CREME)); s.add_theme_icon_override("grabber_highlight", _rond(14, Color("fff3d8")))
+	var pc := _label("", texte_f, 28, Color(CREME, 0.6), false); pc.custom_minimum_size.x = 70; var dit := func(x: float) -> void: pc.text = "%d %%" % roundi(x * 100.0)
+	dit.call(v); s.value_changed.connect(func(x: float) -> void: dit.call(x); action.emit("%s:%f" % [a, x])); s.name = a; s.set_meta("dit", dit); h.add_child(s); h.add_child(pc); _suivre(s, h.get_child(0)); return h
+func _choix(t: String, a: String) -> HBoxContainer:
+	var h := _ligne_r(t); var b := _bouton("", a); b.add_theme_font_override("font", texte_f); b.add_theme_font_size_override("font_size", 32); b.custom_minimum_size.x = 300; b.size_flags_vertical = Control.SIZE_SHRINK_CENTER; h.add_child(b); regl[a] = b; _suivre(b, h.get_child(0)); return h
+func _espace(h: float) -> Control: var c := Control.new(); c.custom_minimum_size.y = h; return c
+var en_visite := false
+func _refaire() -> String: return "Quitter la visite" if en_visite else "Tout recommencer"
+var regl := {}; var bilan := VBoxContainer.new(); var veilles := Control.new(); var braise := Control.new(); var braise_p := Vector2.ZERO; var sur := 0.0; var recom: Button
+func _pause() -> void:                                                   # à gauche ce qu'on peut faire, à droite où on en est
+	racine.add_child(pause); pause.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); pause.visible = false; var f := TextureRect.new(); var g := Gradient.new(); g.set_color(0, Color(0.055, 0.040, 0.095, 0.93)); g.set_color(1, Color(0.055, 0.040, 0.095, 0.80)); g.add_point(0.5, Color(0.07, 0.05, 0.11, 0.62)); var gt := GradientTexture2D.new(); gt.gradient = g; gt.width = 256; gt.height = 4; f.texture = gt; f.stretch_mode = TextureRect.STRETCH_SCALE; f.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; pause.add_child(f); f.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var v := VBoxContainer.new(); pause.add_child(v); v.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE); v.offset_left = 170; v.offset_right = 900; v.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_theme_constant_override("separation", 4)
+	entete = _label("Pause", titre_f, 92, CREME, false); v.add_child(entete); v.add_child(_espace(16)); regl["reprendre"] = _bouton("Reprendre", "reprendre"); v.add_child(regl["reprendre"]); bphoto = _bouton("Mode photo", "photo"); v.add_child(bphoto); v.add_child(_espace(26))
+	for x in [["Musique", "musique", 0.8], ["Bruitages", "effets", 0.8], ["Voix", "voix", 0.9], ["Regard", "souris", 0.5], ["Secousses", "secousse", 1.0], ["Effets de vitesse", "vitesse", 1.0]]: regl[x[1]] = _reglage(x[0], x[1], x[2]); v.add_child(regl[x[1]])
+	for x in [["Regard inversé", "inverse"], ["Image", "qualite"], ["Plein écran", "ecran"], ["Éclairs", "eclats"], ["Combats", "combats"]]: v.add_child(_choix(x[0], x[1]))
+	v.add_child(_espace(26)); recom = _bouton(_refaire(), "recommencer?"); v.add_child(recom); v.add_child(_bouton("Quitter", "quitter"))
+	for c in recom.pressed.get_connections(): recom.pressed.disconnect(c.callable)
+	recom.pressed.connect(func() -> void:                                # deux appuis : on n'efface pas une partie par accident
+		if sur > 0.0 or en_visite: action.emit("recommencer")
+		else: sur = 4.0; recom.text = "Tout effacer ? Appuie encore")
+	var d := VBoxContainer.new(); pause.add_child(d); d.set_anchors_and_offsets_preset(Control.PRESET_RIGHT_WIDE); d.offset_left = -800; d.offset_right = -150; d.alignment = BoxContainer.ALIGNMENT_CENTER; d.add_theme_constant_override("separation", 10)
+	d.add_child(_label("Ta veille", titre_f, 52, CREME, false)); veilles.custom_minimum_size.y = 84; veilles.draw.connect(func() -> void: for i in 5: _flamme(veilles, Vector2(20 + i * 56.0, 42), 17.0, ORANGE if i < allumes else Color(CREME, 0.5), i < allumes); if i < allumes: _flamme(veilles, Vector2(20 + i * 56.0, 47), 8.0, Color("fff0c0"), true)); d.add_child(veilles); bilan.add_theme_constant_override("separation", 2); d.add_child(bilan); d.add_child(_espace(34)); d.add_child(_label("Commandes", titre_f, 52, CREME, false)); d.add_child(_espace(4))
+	for x in [["deplacer", "marcher"], ["saute", "sauter, maintenir pour planer"], ["sprint", "courir"], ["roule", "rouler, élan en plein vol"], ["frappe", "frapper à la hampe"], ["forme", "lancer une forme de feu"], ["agir", "allumer un feu"], ["vent", "demander son chemin au vent"], ["photo", "photo"]]:
+		var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 20); var z := HBoxContainer.new(); z.custom_minimum_size.x = 176; var to := _cle(x[0]); (to.get_child(0) as Label).label_settings.font_size = 26; z.add_child(to); h.add_child(z); h.add_child(_label(x[1], texte_f, 32, Color(CREME, 0.85), false)); d.add_child(h)
+	pause.add_child(braise); braise.mouse_filter = Control.MOUSE_FILTER_IGNORE; braise.draw.connect(func() -> void: var s := 13.0 + sin(Time.get_ticks_msec() * 0.011) * 1.2; _flamme(braise, Vector2.ZERO, s, ORANGE, true); _flamme(braise, Vector2(0, 4), s * 0.45, Color("fff0c0"), true))
+var entete: Label; var bphoto: Button
+func ouvrir_pause(o: bool, lignes: Array = [], au_titre := false, vide := false) -> void:
+	if o: entete.text = "Réglages" if au_titre else "Pause"; (regl["reprendre"] as Button).text = "Retour" if au_titre else "Reprendre"; bphoto.visible = not au_titre; recom.visible = not vide
+	for c in [conseil, invite]: c.scale = Vector2.ZERO if o else Vector2.ONE            # rien derrière le menu
+	sur = 0.0; recom.text = _refaire()
+	if not o: fondu(pause, 0.0, 0.15); return
+	for c in bilan.get_children(): bilan.remove_child(c); c.queue_free()
+	for l in lignes: bilan.add_child(_label(l, texte_f, 34, Color(CREME, 0.85), false))
+	pause.modulate.a = 0.0; fondu(pause, 1.0, 0.18); veilles.queue_redraw(); for c in [feux, elans, conseil, invite, compte]: c.self_modulate.a = 1.0
+	(regl["reprendre"] as Button).grab_focus(); braise_p = Vector2.ZERO
+func _process(dt: float) -> void:
+	if pause.visible:
+		if sur > 0.0: sur -= dt; if sur <= 0.0: recom.text = _refaire()
+		var c := get_viewport().gui_get_focus_owner()
+		if c and pause.is_ancestor_of(c): var li: Control = c.get_parent() if c.get_parent() is HBoxContainer else c; var p := li.global_position + Vector2(-34, li.size.y * 0.5); braise_p = p if braise_p == Vector2.ZERO else braise_p.lerp(p, 1.0 - exp(-22.0 * dt)); braise.global_position = braise_p; braise.queue_redraw()
+	pulsation = maxf(0.0, pulsation - dt); feux.queue_redraw(); elans.queue_redraw(); elans.modulate.a = move_toward(elans.modulate.a, vol, dt * 4.0)
+	if reste > 0.0: reste -= dt; if reste <= 0.0: fondu(feux, 0.0, 1.0)
+	if titre.visible: titre.modulate.a = minf(titre.modulate.a, 1.0)
