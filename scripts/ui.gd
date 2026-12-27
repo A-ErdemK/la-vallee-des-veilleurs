@@ -127,8 +127,8 @@ func montrer_fin(temps: String, lu: String) -> void:
 	var fl := Control.new(); fl.custom_minimum_size = Vector2(300, 70); fl.draw.connect(func() -> void: for i in 5: _flamme(fl, Vector2(22 + i * 52, 40), 17.0, Color("ff8a3c"), true); _flamme(fl, Vector2(22 + i * 52, 45), 8.5, Color("ffe2a8"), true)); v.add_child(fl)      # les cinq feux
 	for x in [["La vallée\nveille à nouveau", titre_f, 96], [temps, texte_f, 40], [lu, texte_f, 32]]: if x[0] != "": var l := _label(x[0], x[1], x[2]); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; v.add_child(l)
 	var es := Control.new(); es.custom_minimum_size.y = 18; v.add_child(es); var mer: Array[Label] = []
-	for x in [["Merci d'avoir veillé avec nous.", texte_f, 36], ["Voix : elevenlabs.io", texte_f, 22]]: var l := _label(x[0], x[1], x[2]); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; l.modulate.a = 0.0; v.add_child(l); mer.append(l)
-	fondu(fin, 1.0, 2.0); var w := create_tween(); w.tween_interval(4.0); for l in mer: w.tween_property(l, "modulate:a", 1.0 if l == mer[0] else 0.75, 1.4)
+	for x in [["Merci d'avoir veillé avec nous.", texte_f, 36], ["By Erdem K", titre_f, 30], ["Voix : elevenlabs.io", texte_f, 22]]: var l := _label(x[0], x[1], x[2]); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; l.modulate.a = 0.0; v.add_child(l); mer.append(l)
+	fondu(fin, 1.0, 2.0); var w := create_tween(); w.tween_interval(4.0); for l in mer: w.tween_property(l, "modulate:a", 1.0 if l != mer[-1] else 0.75, 1.4)
 
 func _bouton(t: String, a: String) -> Button:
 	var b := Button.new(); b.text = t; b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.add_theme_font_override("font", titre_f); b.add_theme_font_size_override("font_size", 44)
