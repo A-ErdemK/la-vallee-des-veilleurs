@@ -2,7 +2,7 @@ extends Node3D
 ## Le déroulé : titre, cinq feux, la grande lanterne, puis la vallée illuminée.
 const PHRASES := ["« Ici, le premier veilleur attendait les voyageurs. »", "« Les barques rentraient à la lueur de l'îlot. »", "« D'ici, on voyait venir la neige trois jours avant. »", "« Quand le vent tournait, on chantait pour rester éveillé. »", "« On n'a jamais su qui a laissé mourir les feux. »"]
 var m := Monde.new(); var j := Joueur.new(); var ui := Interface.new(); var so := Sons.new(); var feux: Array[Feu] = []; var lanterne: Feu; var lucioles: Luciole; var fil := Fil.new(); var cine := Camera3D.new()
-var petales := Petales.new(); var etat := "titre"; var haut_t := 0.0; var heure := 0.0; var heure_but := 0.0; var temps := 0.0; var proche: Feu; var vus := {}; var lod0 := -1.0; var mode0 := 0; var opt := {"musique": 0.8, "effets": 0.8, "voix": 0.9, "souris": 0.5, "qualite": 0, "ecran": true, "secousse": 1.0, "vitesse": 1.0, "inverse": false, "eclats": true, "combats": true, "doux": false, "grand": false}; var air: Air; var oiseau := Oiseau.new(); var souffle := Souffle.new(); var moments := Moments.new(); var petits := Petits.new(); var crosses := Crosses.new(); var epreuves := Epreuves.new(); var faune := Faune.new(); var grotte := Grotte.new(); var luret := Luret.new(); var souvenirs := Souvenirs.new(); var vol := Vol.new(); var echos := Echos.new(); var combat := Combat.new(); var pres_luret := false; var t_vent := 0.0; var mode_photo: Photo; var t_gpu := 0.0; var n_gpu := 0; var echelle := 1.0; var vp: RID; var t_titre := -99.0; var chute: AudioStreamPlayer3D; var eaux: AudioStreamPlayer3D; var test := false; var ph := 0.0; var fini := false; var choc := Vector2.ZERO; var tremble := 0.0; var pret := false
+var petales := Petales.new(); var etat := "titre"; var haut_t := 0.0; var heure := 0.0; var heure_but := 0.0; var temps := 0.0; var proche: Feu; var vus := {}; var lod0 := -1.0; var mode0 := 0; var opt := {"musique": 0.8, "effets": 0.8, "voix": 0.9, "souris": 0.5, "qualite": 0, "ecran": true, "secousse": 1.0, "vitesse": 1.0, "inverse": false, "eclats": true, "combats": true, "doux": false, "grand": false, "japonais": true}; var air: Air; var oiseau := Oiseau.new(); var souffle := Souffle.new(); var moments := Moments.new(); var petits := Petits.new(); var crosses := Crosses.new(); var epreuves := Epreuves.new(); var faune := Faune.new(); var grotte := Grotte.new(); var luret := Luret.new(); var souvenirs := Souvenirs.new(); var vol := Vol.new(); var echos := Echos.new(); var combat := Combat.new(); var pres_luret := false; var t_vent := 0.0; var mode_photo: Photo; var t_gpu := 0.0; var n_gpu := 0; var echelle := 1.0; var vp: RID; var t_titre := -99.0; var chute: AudioStreamPlayer3D; var eaux: AudioStreamPlayer3D; var test := false; var ph := 0.0; var fini := false; var choc := Vector2.ZERO; var tremble := 0.0; var pret := false
 const NIVEAUX := [["automatique", 0.0], ["maximale", 1.0], ["équilibrée", 0.8], ["légère", 0.65]]
 
 func _ready() -> void:
@@ -10,7 +10,7 @@ func _ready() -> void:
 	Input.joy_connection_changed.connect(func(_n: int, la: bool) -> void: if not la and Touches.manette and etat == "jeu" and not test: _pauser(true))
 	process_mode = Node.PROCESS_MODE_ALWAYS; test = "--test" in OS.get_cmdline_user_args(); get_tree().auto_accept_quit = true; Touches.installer(); Sons.bus(); ui.au_matin = not test and _lire(_ou()).get("lanterne", false) == true; ui.en_visite = visite; add_child(ui); ui.action.connect(_action); _lire_options()
 	await get_tree().process_frame; await get_tree().process_frame
-	add_child(m); m.process_mode = Node.PROCESS_MODE_PAUSABLE; await m.batir_doux(ui.charge); j.monde = m; j.process_mode = Node.PROCESS_MODE_PAUSABLE; add_child(j); add_child(so); ui.so = so; j.bruit.connect(_bruit); j.position = Vector3(8, m.hauteur(8, 125) + 0.1, 125); j.dernier_sur = j.position; j.reset_physics_interpolation()
+	add_child(m); m.process_mode = Node.PROCESS_MODE_PAUSABLE; await m.batir_doux(ui.charge); j.monde = m; j.sac = sac; j.process_mode = Node.PROCESS_MODE_PAUSABLE; add_child(j); add_child(so); ui.so = so; j.bruit.connect(_bruit); j.position = Vector3(8, m.hauteur(8, 125) + 0.1, 125); j.dernier_sur = j.position; j.reset_physics_interpolation()
 	for i in range(1, 7):
 		var f := Feu.new(); f.numero = i - 1; f.jeu = self; f.process_mode = Node.PROCESS_MODE_PAUSABLE; var l: Array = Monde.LIEUX[i]
 		if i == 6: f.e = 1.9; f.plafond = 0.50; f.portee = 20.0
@@ -22,7 +22,7 @@ func _ready() -> void:
 	add_child(cine); cine.far = 1500.0; cine.fov = 52.0; cine.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; cine.current = true
 	chute = AudioStreamPlayer3D.new(); chute.stream = Sons.boucle("l_chute"); chute.unit_size = 14.0; chute.max_distance = 110.0; chute.bus = "Effets"; add_child(chute); chute.position = Vector3(-22, 14, -92); chute.play()
 	add_child(gerbe); eaux = AudioStreamPlayer3D.new(); eaux.stream = Sons.boucle("l_eau"); eaux.unit_size = 6.0; eaux.max_distance = 45.0; eaux.bus = "Effets"; add_child(eaux); eaux.play()
-	vp = get_viewport().get_viewport_rid(); RenderingServer.viewport_set_measure_render_time(vp, true); _qualite(); _charger(); ui.se_souvenir(_nb(), fini); so.monter(_nb()); pret = true; m.regler(heure); await moments.chauffer(cine); t_gpu = 0.0; n_gpu = 0; _qualite(); t_titre = 0.0; ui.fondu(ui.voile, 0.0, 2.0)
+	vp = get_viewport().get_viewport_rid(); RenderingServer.viewport_set_measure_render_time(vp, true); sac.preparer(self, ui); _qualite(); _charger(); sac.appliquer(); ui.se_souvenir(_nb(), fini); so.monter(_nb()); pret = true; m.regler(heure); await moments.chauffer(cine); t_gpu = 0.0; n_gpu = 0; _qualite(); t_titre = 0.0; ui.fondu(ui.voile, 0.0, 2.0)
 	if visite: ui.titre.visible = false; _commencer(); _rappel()                        # il a déjà choisi : pas de second titre
 	if test: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
@@ -54,8 +54,13 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif etat == "pause" and e is InputEventJoypadButton and (e as InputEventJoypadButton).button_index == JOY_BUTTON_B and not e.is_pressed(): _pauser(false)
 	elif e.is_action_pressed("pause") and (etat in ["jeu", "pause"] or filme): _pauser(etat != "pause")
 	elif e.is_action_pressed("photo") and etat == "jeu": _photo()
+	elif e.is_action_pressed("sac") and etat == "jeu" and j.actif: get_viewport().set_input_as_handled(); _sac(true)
 	elif e.is_action_pressed("vent") and etat == "jeu": _vent()
 	elif etat == "jeu" and e is InputEventMouseButton and e.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not test: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+var sac := Sac.new(); var pres_defi := -1
+func _sac(o: bool) -> void:                                               # l'équipement : le monde s'arrête le temps de choisir
+	combat.relacher(); etat = "sac" if o else "jeu"; get_tree().paused = o; so.jouer("clic", 0.7); sac.ouvrir(o); ui.feux.visible = not o; for c in [ui.conseil, ui.invite, ui.phrase]: c.scale = Vector2.ZERO if o else Vector2.ONE
+	combat.barre.visible = not o; Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if o or test else Input.MOUSE_MODE_CAPTURED; if not o: _sauver()
 func _photo() -> void:                                                    # seulement quand il a la main : ni film, ni chute, ni entrée de boss
 	if etat != "jeu" or not j.actif: return
 	combat.relacher(); etat = "photo"; mode_photo = Photo.new(); mode_photo.jeu = self; add_child(mode_photo)
@@ -67,7 +72,7 @@ func _vent() -> void:                                                    # le ve
 		if not feux[i].allume and not epreuves.ouverte(i) and feux[i].global_position == but and d < 45.0 and epreuves.guide(i) != Vector3.INF: but = epreuves.guide(i); break
 	if but == Vector3.INF and fini: but = feux[0].global_position if h.distance_to(feux[0].global_position) > 14.0 else lanterne.global_position      # au matin, il mène à celui qui attend
 	if but == Vector3.INF: but = lanterne.global_position
-	t_vent = 3.0; vus["vent"] = true; souffle.lancer(h + Vector3.UP * 1.2, but); so.jouer("souffle", 0.7, 1.0, 0.05)
+	ui.montrer_feux(_nb(), 5.0, fini); t_vent = 3.0; vus["vent"] = true; souffle.lancer(h + Vector3.UP * 1.2, but); so.jouer("souffle", 0.7, 1.0, 0.05)
 var grelot := false; var tinte := 2.0
 func _tinter(dt: float) -> void:                                          # le grelot de la Sonneuse : plus on approche d'un secret, plus il s'impatiente
 	tinte -= dt; if tinte > 0.0 or combat.actif(): return
@@ -89,13 +94,13 @@ func _trouve() -> String:                                                 # la d
 func _bilan() -> Array:
 	return ["%d lucioles sur %d" % [lucioles.pris(), lucioles.total()], "%d petits veilleurs sur %d" % [petits.ordre.size(), Petits.LIEUX.size()], "%d arbres-crosses sur %d" % [crosses.ordre.size(), crosses.total()], "%d min de veille" % int(temps / 60.0)]
 func _reglages(o: bool) -> void:                                          # les mêmes réglages, avant même de jouer
-	etat = "reglages" if o else "titre"; t_titre = maxf(t_titre, 0.0); ui.allumes = _nb(); ui.ouvrir_pause(o, _bilan() if _nb() > 0 else [], true, _nb() == 0); ui.fondu(ui.titre, 0.0 if o else 1.0, 0.2)
+	etat = "reglages" if o else "titre"; t_titre = maxf(t_titre, 0.0); ui.but_p.text = ui.le_but(_nb(), fini).replace("\n", " "); ui.allumes = _nb(); ui.ouvrir_pause(o, _bilan() if _nb() > 0 else [], true, _nb() == 0); ui.fondu(ui.titre, 0.0 if o else 1.0, 0.2)
 func oeil_() -> Basis: return get_viewport().get_camera_3d().global_basis
-func _pauser(o: bool) -> void: combat.relacher(); etat = "pause" if o else ("cine" if filme else "jeu"); get_tree().paused = o; ui.allumes = _nb(); ui.ouvrir_pause(o, _bilan() if o else []); Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if o or test else Input.MOUSE_MODE_CAPTURED; if o: _sauver()
+func _pauser(o: bool) -> void: combat.relacher(); ui.but_p.text = ui.le_but(_nb(), fini).replace("\n", " "); etat = "pause" if o else ("cine" if filme else "jeu"); get_tree().paused = o; ui.allumes = _nb(); ui.ouvrir_pause(o, _bilan() if o else []); Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if o or test else Input.MOUSE_MODE_CAPTURED; if o: _sauver()
 
 func _commencer() -> void:
 	etat = "entree"; so.jouer("clic", 0.8); ui.fondu(ui.titre, 0.0, 0.8); Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if not test else Input.MOUSE_MODE_VISIBLE; j.lacet = 0.0
-	await _glisser(j.cam, 2.6); etat = "jeu"; j.actif = true; ui.montrer_feux(_nb())
+	await _glisser(j.cam, 2.6); etat = "jeu"; j.actif = true; ui.montrer_feux(_nb(), 14.0, fini)
 	if _nb() == 0: ui.dire("« Cinq feux gardaient la vallée. Il n'en reste que ta lanterne. »", 5.0)
 	if _nb() == 0: _guider()
 func _guider() -> void:                                                  # d'abord le paysage ; on n'explique que ce que le joueur ne trouve pas seul
@@ -187,11 +192,11 @@ func _repondre(n: int) -> bool:                                          # la va
 	return true
 
 func _pose(d: float) -> void: await get_tree().create_timer(d, false).timeout
-func _impact(ou: Vector3) -> void:                                      # deux images d'encre au moment du choc, une seule fois : jamais de clignotement
+func _impact(ou: Vector3) -> void:                                      # deux images d'éclat au moment du choc, une seule fois : jamais de clignotement
 	if not opt.get("eclats", true): return
 	var c := CanvasLayer.new(); c.layer = 0; add_child(c); var r := ColorRect.new(); r.set_anchors_preset(Control.PRESET_FULL_RECT); r.mouse_filter = Control.MOUSE_FILTER_IGNORE; var e := get_viewport().get_visible_rect().size
-	r.material = m.shader("impact", {"centre": cine.unproject_position(ou) / e, "seuil": lerpf(0.5, 0.2, heure), "graine": randf() * 9.0}); c.add_child(r); ui.encrer(2.0); await _pose(0.05)
-	(r.material as ShaderMaterial).set_shader_parameter("inverse", 1.0); ui.encrer(1.0); await _pose(0.05); ui.encrer(0.0); c.queue_free()
+	r.material = m.shader("impact", {"centre": cine.unproject_position(ou) / e, "seuil": lerpf(0.5, 0.2, heure), "graine": randf() * 9.0}); c.add_child(r); await _pose(0.05)
+	(r.material as ShaderMaterial).set_shader_parameter("inverse", 1.0); await _pose(0.05); c.queue_free()
 
 func _vue(p: Vector3, av: Vector3, cote: Vector3, d: float, h: float, angles: Array = [35, -35, 60, -60, 15, -15, 85, -85, 115, -115]) -> Vector3:   # choisit l'angle où rien ne cache le feu ni le veilleur
 	var mieux := Vector3.ZERO; var note := 99.0
@@ -293,7 +298,7 @@ func _process(dt: float) -> void:
 	if etat in ["titre", "reglages"]:
 		t_titre += dt; var a := 0.36 + sin(t_titre * 0.09) * 0.22; var p := j.position + Vector3(1.9, 1.5, 0); cine.global_position = p + Vector3(sin(a) * 6.4, 1.0 + 0.25 * sin(t_titre * 0.2), cos(a) * 6.4); cine.global_position.y = maxf(cine.global_position.y, m.hauteur(cine.global_position.x, cine.global_position.z) + 0.9); cine.look_at(p + Vector3(-3.4, 1.2, -6.0)); m.suivre(cine.global_position)
 	elif etat in ["cine", "entree", "photo"] and cine.current: m.suivre(cine.global_position)
-	if etat not in ["pause", "photo"]: heure = move_toward(heure, heure_but, dt * vit_h); ph += dt; if absf(heure - heure_but) > 0.0001 or ph < 0.5: m.regler(heure)
+	if etat not in ["pause", "photo", "sac"]: heure = move_toward(heure, heure_but, dt * vit_h); ph += dt; if absf(heure - heure_but) > 0.0001 or ph < 0.5: m.regler(heure)
 	if etat == "jeu" and absent and not get_window().has_focus() and not test: _pauser(true)                 # parti pendant un film : le jeu l'attend dès que le film est fini
 	if etat == "jeu" and fmod(temps, 60.0) < dt and temps > 1.0: _sauver()                      # une fois par minute : une coupure de courant ne coûte presque rien
 	if etat == "jeu": temps += dt; if not fini: fil.noter(j.global_position, dt)
@@ -333,6 +338,13 @@ func _process(dt: float) -> void:
 			if pi: ui.demander(["#agir", "Caresser"])
 			elif proche == null: ui.ne_plus_demander()
 		if pl and Input.is_action_just_pressed("agir"): pres_luret = false; _caresser()
+		var df := -1; if proche == null and not pg and not pa and not pl and j.etat == "sol" and combat.lieu < 0:
+			for i in 5: if feux[i].allume and feux[i].global_position.distance_to(j.global_position) < 4.4 and combat.peut_defier(i): df = i
+		if df != pres_defi:
+			pres_defi = df
+			if df >= 0: ui.demander(["#agir", "Défier encore son gardien"])
+			elif proche == null: ui.ne_plus_demander()
+		if df >= 0 and Input.is_action_just_pressed("agir"): pres_defi = -1; ui.ne_plus_demander(); combat.defier(df)
 		if proche and Input.is_action_just_pressed("agir"):
 			var f := proche; proche = null
 			if f == lanterne: _finale()
@@ -400,11 +412,13 @@ func _action(a: String) -> void:
 		"inverse": opt["inverse"] = not opt["inverse"]; _appliquer()
 		"eclats": opt["eclats"] = not opt["eclats"]; _appliquer()
 		"grand": opt["grand"] = not opt["grand"]; _appliquer()
+		"japonais": opt["japonais"] = not opt["japonais"]; _appliquer(); so.parler("Ici, le premier veilleur attendait les voyageurs.")
 		"touche": ui.demander_touche(p[1], get_viewport().gui_get_focus_owner() as Button); return
 		"touches": Touches.d_origine(); ui._fin_t("Les touches d'origine sont revenues.")
 		"combats":                                                           # normaux, doux (parade plus large, blessures moitié moins fortes), aucun
 			var c := 2 if not opt["combats"] else (1 if opt["doux"] else 0); c = (c + 1) % 3; opt["combats"] = c != 2; opt["doux"] = c == 1; _appliquer()
 		"photo": _pauser(false); _photo()
+		"sac": _pauser(false); _sac(true)
 		"recommencer":
 			if visite: _visiter(false)
 			else: DirAccess.remove_absolute(ProjectSettings.globalize_path("user://partie.json")); _relancer()
@@ -415,7 +429,7 @@ func _action(a: String) -> void:
 func _appliquer() -> void:
 	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Musique"), linear_to_db(maxf(0.001, float(opt["musique"]) * 0.9))); so.fort_effets = linear_to_db(maxf(0.001, float(opt["effets"]))); AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Voix"), linear_to_db(maxf(0.001, float(opt["voix"])))); j.sensi = lerpf(0.0006, 0.0050, float(opt["souris"])); j.secoue = float(opt["secousse"]); j.sensations = float(opt["vitesse"]); vol.force = float(opt["vitesse"]); Touches.force = minf(1.0, float(opt["secousse"])); j.sens_y = -1.0 if opt["inverse"] else 1.0; ui.regl["inverse"].text = "Oui" if opt["inverse"] else "Non"; j.combats = bool(opt["combats"]); ui.regl["combats"].text = "Aucun" if not opt["combats"] else ("Doux" if opt["doux"] else "Normaux"); ui.regl["eclats"].text = "Oui" if opt["eclats"] else "Non"
 	if not test: _fenetre(DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN if opt["ecran"] else DisplayServer.WINDOW_MODE_WINDOWED)
-	ui.regl["ecran"].text = "Oui" if opt["ecran"] else "Non"; ui.regl["grand"].text = "Grands" if opt["grand"] else "Normaux"; ui.grand = opt["grand"]; ui.grossir()
+	ui.regl["ecran"].text = "Oui" if opt["ecran"] else "Non"; ui.regl["grand"].text = "Grands" if opt["grand"] else "Normaux"; ui.regl["japonais"].text = "Japonais" if opt["japonais"] else "Français"; so.japonais = opt["japonais"]; ui.grand = opt["grand"]; ui.grossir()
 func _fenetre(mode: DisplayServer.WindowMode) -> void:                    # une fenêtre aussi grande que l'écran ressemble au plein écran : elle prend les quatre cinquièmes
 	if mode == DisplayServer.window_get_mode() and mode != DisplayServer.WINDOW_MODE_WINDOWED: return
 	var deja := mode == DisplayServer.window_get_mode(); DisplayServer.window_set_mode(mode); if mode != DisplayServer.WINDOW_MODE_WINDOWED: return
@@ -433,7 +447,7 @@ func _lire_options() -> void:
 	_appliquer()
 func _sauver() -> void:
 	if test or clos: return
-	var q := j.dernier_sur; _ecrire(_ou(), {"feux": feux.map(func(f: Feu) -> bool: return f.allume), "lanterne": lanterne.allume, "lucioles": lucioles.liste(), "petits": petits.ordre, "crosses": crosses.ordre, "epreuves": epreuves.faite, "fresque": grotte.revele, "luret": luret.ami, "apaises": combat.faits.keys(), "temps": temps, "duree": duree, "fil": fil.liste(), "vus": vus.keys(), "p": [q.x, q.y, q.z]})
+	var q := j.dernier_sur; _ecrire(_ou(), {"feux": feux.map(func(f: Feu) -> bool: return f.allume), "lanterne": lanterne.allume, "lucioles": lucioles.liste(), "petits": petits.ordre, "crosses": crosses.ordre, "epreuves": epreuves.faite, "fresque": grotte.revele, "luret": luret.ami, "apaises": combat.faits.keys(), "sac": sac.garder(), "gardiens": combat.gardiens(), "temps": temps, "duree": duree, "fil": fil.liste(), "vus": vus.keys(), "p": [q.x, q.y, q.z]})
 ## La visite : du titre, droit au sommet de la tour, pour qui n'a que cinq minutes. Elle s'écrit dans un autre fichier : la vraie partie n'est ni lue ni touchée.
 static var visite := false
 const VISITE := {"feux": [true, true, true, true, true], "apaises": [0, 1, 2, 3, 4, 6], "epreuves": [true, true, true, true, true], "luret": true, "temps": 1.0, "duree": 1.0, "vus": ["titre_vu", "frappe_dit", "plane", "vent_dit", "lecon"]}
@@ -458,5 +472,7 @@ func _charger() -> void:
 	for i in 5: if feux[i].allume: combat.appeler(i, true)
 	for k: Variant in ap: if int(k) == 6: combat.faits[6] = true; grelot = true
 	if fini or ap.any(func(x: Variant) -> bool: return int(x) == 5): combat.faits[5] = true
+	sac.reprendre(d.get("sac", {}), range(5).filter(func(i: int) -> bool: return combat.faits.has(i)).size())
+	combat.rendre_gardiens(d.get("gardiens", []))
 	if n == 5 and not fini: lanterne.appel.visible = true; lanterne.appel.material_override.set_shader_parameter("force", 0.5)      # le phare de la tour appelle encore
 	heure_but = heure; _courants(); var p: Array = d.get("p", []); if p.size() == 3 and n > 0: j.position = Vector3(p[0], p[1] + 0.2, p[2]); j.dernier_sur = j.position; j.reset_physics_interpolation()

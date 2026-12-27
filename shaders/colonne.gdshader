@@ -5,7 +5,7 @@ render_mode unshaded, cull_disabled, shadows_disabled, fog_disabled, depth_draw_
 // la colonne de l'ulti : un tronc de feu qui vrille et monte, des crosses s'en échappent des deux côtés. UV dressé, y = 0 en bas
 uniform float tete = 1.0; uniform float queue = 0.0; uniform float graine = 0.0; uniform float elance = 5.6;
 void fragment() {
-	float t = floor(TIME * 15.0) / 15.0, x = UV.x * 2.0 - 1.0, v = 1.0 - UV.y, y = v * elance, vit = 3.6;
+	float t = floor(TIME * CADENCE) / CADENCE, x = UV.x * 2.0 - 1.0, v = 1.0 - UV.y, y = v * elance, vit = 3.6;
 	float axe = 0.10 * sin(y * 1.5 - t * 7.0 + graine) * v + 0.05 * sin(y * 3.7 - t * 11.0), poil = vn(vec2((x - axe) * 13.0 + graine, y * 1.5 - t * 9.0)), gros = vn(vec2(x * 2.0 + graine, y * 1.3 - t * 6.0));
 	float bout = smoothstep(tete + 0.02, tete - 0.34, v + 0.10 * (gros - 0.5)), pied = smoothstep(queue - 0.30, queue + 0.10, v + 0.25 * (gros - 0.5)), vie = bout * mix(1.0, pied, step(0.001, queue));
 	float l = (0.27 + 0.50 * exp(-y * 1.5) + 0.16 * (gros - 0.5)) * vie, d = (l - abs(x - axe)) * 0.62;
@@ -18,5 +18,5 @@ void fragment() {
 	}
 	d += (poil - 0.5) * 0.045 * smoothstep(-0.05, 0.05, d); d -= 0.5 * smoothstep(0.90, 1.0, abs(x));
 	float tr = step(fract((x - axe) * 6.0 + 0.8 * sin(y * 1.8 - t * 6.0) + 0.5 * poil), 0.12) * step(0.05, d);
-	ALBEDO = mix(teinte_feu(d + 0.05 * (poil - 0.5) + 0.05 * (gros - 0.5), 0.010, 0.040, 0.105, 0.165, 0.225), L(vec3(0.62, 0.09, 0.05)) * 1.2, tr * step(d, 0.15)); ALPHA = step(-0.016, d) * step(0.04, vie);
+	ALBEDO = mix(teinte_feu(d + 0.05 * (poil - 0.5) + 0.05 * (gros - 0.5), 0.010, 0.040, 0.105, 0.165, 0.225), L(vec3(0.66, 0.24, 0.09)) * 1.1, 0.45 * tr * step(d, 0.15)); ALPHA = smoothstep(-0.020, 0.045, d) * smoothstep(0.02, 0.12, vie);
 }

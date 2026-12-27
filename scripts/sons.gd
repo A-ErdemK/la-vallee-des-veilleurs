@@ -40,8 +40,10 @@ func se_taire(d := 0.18) -> void:
 	if not voix.playing: return
 	if _tv: _tv.kill()
 	_tv = create_tween(); _tv.tween_property(voix, "volume_db", -50.0, d); _tv.tween_callback(voix.stop)
+var japonais := true
 func parler(t: String) -> float:                                         # la phrase affichée est dite, si elle a une voix ; rend sa durée
-	var n: String = PAROLES.get(t.trim_prefix("« ").trim_suffix(" »"), ""); if n == "" or not ResourceLoader.exists("res://sons/%s.wav" % n): se_taire(); return 0.0
+	var n: String = PAROLES.get(t.trim_prefix("« ").trim_suffix(" »"), ""); if japonais and n != "": n = "ja_" + n      # japonais de base, sous-titres français ; la version française reste dans les réglages
+	if n == "" or not ResourceLoader.exists("res://sons/%s.wav" % n): se_taire(); return 0.0
 	if _tv: _tv.kill()
 	voix.stream = charge(n); voix.volume_db = 0.0; voix.play(); var d := voix.stream.get_length(); effacer(10.0, d - 0.3); return d
 func monter(n: int) -> void: for i in 6: but[i] = (0.75 if i == 0 else 1.0) if i <= n else 0.0

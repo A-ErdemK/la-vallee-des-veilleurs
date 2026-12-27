@@ -5,7 +5,10 @@ float crosse(vec2 p, float g) {                                                /
 	float h = clamp((p.y + 0.4) / (c.y + 0.4), 0.0, 1.0), xt = R + 0.02 + 0.20 * (1.0 - h) * (1.0 - h); if (p.y < c.y) s = max(s, mix(0.30, 0.150, h) - abs(p.x + c.x - xt));                     // le pied, large, qui sort de la nappe
 	return s;
 }
-vec3 teinte_feu(float d, float encre, float a, float b, float c_, float e) {      // cinq aplats, de l'encre au blanc
-	vec3 c = L(vec3(0.27, 0.035, 0.075)); c = mix(c, L(vec3(0.86, 0.15, 0.06)) * 1.4, step(encre, d)); c = mix(c, L(vec3(1.0, 0.42, 0.09)) * 1.7, step(a, d));
-	c = mix(c, L(vec3(1.0, 0.72, 0.24)) * 1.9, step(b, d)); c = mix(c, L(vec3(1.0, 0.86, 0.46)) * 2.0, step(c_, d)); return mix(c, L(vec3(1.0, 0.97, 0.82)) * 2.3, step(e, d));
+// cinq tons d'or et de cuivre qui se fondent, sans contour : le bord est une braise sombre, le coeur seul est clair
+const float CADENCE = 24.0;
+float fondu(float a, float b, float d) { float k = smoothstep(a, b, d), m = smoothstep(mix(a, b, 0.30), mix(a, b, 0.70), d); return mix(k, m, 0.45); }
+vec3 teinte_feu(float d, float encre, float a, float b, float c_, float e) {
+	vec3 c = L(vec3(0.42, 0.14, 0.07)); c = mix(c, L(vec3(0.76, 0.30, 0.11)) * 1.25, fondu(encre - 0.012, a, d)); c = mix(c, L(vec3(0.94, 0.55, 0.20)) * 1.45, fondu(a, b, d));
+	c = mix(c, L(vec3(0.98, 0.76, 0.40)) * 1.65, fondu(b, c_, d)); return mix(c, L(vec3(1.0, 0.92, 0.70)) * 1.95, fondu(c_, e * 1.25, d));
 }

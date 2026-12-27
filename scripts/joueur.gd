@@ -66,21 +66,84 @@ const AU_DOS := Transform3D(Vector3(0.788, 0.612, 0.069), Vector3(-0.612, 0.788,
 func _repere(os: String) -> Node3D:                                       # un repère debout, posé sur un os : on y place les pièces aux mesures du corps
 	var n := Node3D.new(); _attache(os).add_child(n); n.transform = sq.get_bone_global_rest(sq.find_bone(os)).affine_inverse(); return n
 ## Le combat à la hampe. nom du geste, instant du choc, fin de l'engagement (on peut enchaîner), durée.
-const COUPS := {1: ["coup1", 0.185, 0.33, 0.78], 2: ["coup2", 0.155, 0.32, 0.78], 3: ["coup3", 0.325, 0.70, 1.2], 4: ["plante", 0.02, 0.42, 0.85], 5: ["roue", 0.14, 0.60, 1.25], 6: ["roue", 0.14, 0.66, 1.25]}
+const COUPS := {1: ["coup1", 0.185, 0.33, 0.78], 2: ["coup2", 0.155, 0.32, 0.78], 3: ["coup3", 0.325, 0.70, 1.2], 4: ["plante", 0.02, 0.42, 0.85], 5: ["roue", 0.14, 0.60, 1.25], 6: ["roue", 0.14, 0.66, 1.25],
+	21: ["estoc", 0.20, 0.35, 0.80], 22: ["leve", 0.185, 0.32, 0.80], 23: ["saute", 0.165, 0.3, 0.6], 24: ["fracas", 9.0, 9.0, 9.0], 25: ["glisse", 0.135, 0.28, 0.80], 26: ["fente", 0.165, 0.38, 0.90], 27: ["final", 0.325, 0.80, 1.25], 28: ["abat", 0.03, 0.44, 0.88]}
+const SUITES := [[1, 2, 21, 3], [1, 2, 21, 22, 27], [22, 1, 3], [22, 1, 25, 27]]      # la phrase de chaque lame : la Crosse, Rosée, Basalte, Dernière Braise
+const FAMILLE := {21: 2, 22: 2, 23: 3, 25: 1, 26: 3, 27: 3, 28: 4}; const PORTEES := {21: 1.3, 25: 1.0, 26: 2.4, 27: 1.4}
+const FORCES := {21: [1.15, 1.0], 22: [1.0, 1.0], 23: [0.75, 1.8], 25: [1.1, 1.2], 26: [0.75, 1.4], 27: [1.5, 2.0], 28: [1.6, 3.0]}      # blessure, et poids sur la garde : sauter ou finir sa phrase casse bien plus qu'un coup simple
+var touche_ := false; var etape := 0; var suite_t := 0.0; var lourd := false
+func _suivant() -> int: etape = (etape + 1) % (SUITES[arme_k] as Array).size(); return SUITES[arme_k][etape]
+func _attaquer(veut: Vector3) -> void:                                    # quel coup part, selon ce que le corps était en train de faire
+	if etat == "roule": etape = etape if suite_t > 0.0 else 0; _frapper(25, veut)
+	elif suite_t > 0.0: _frapper(_suivant(), veut)
+	elif Input.is_action_pressed("sprint") and Vector2(velocity.x, velocity.z).length() > 6.5: etape = 0; _frapper(26, veut)
+	else: etape = 0; _frapper(SUITES[arme_k][0], veut)
+	suite_t = 0.0
+func _proie(l0: float) -> Vector3:                                        # l'ennemi visé, sinon le plus proche devant soi
+	if vise and vise.global_position.distance_to(global_position) < l0: return vise.global_position
+	var b := Vector3.INF
+	for e in ennemis: var d := (e - global_position) * Vector3(1, 0, 1); if d.length() < l0 and (d.normalized().dot(regard) > 0.2 or d.length() < 3.5): l0 = d.length(); b = e
+	return b
+func _tailler() -> void:                                                  # un coup en plein saut ; bouton tenu, il devient le grand fracas à deux mains
+	etat = "taille"; tampon_f = 0.0; arme = 3.2; coup_n = 23; coup_t = 0.0; coup_fait = false; second = false; lourd = false; art = 0; art_v = 1.0; attente = ""; immobile = 0.0; velocity.y = maxf(velocity.y, 2.2); depenser(23); anim = ""; jouer("saute", 1.0, 0.04); bruit.emit("fouet", 0.9)
+	var p := _proie(7.5); if p != Vector3.INF: regard = ((p - global_position) * Vector3(1, 0, 1)).normalized()
+func _en_taille(dt: float) -> void:
+	coup_t += dt; var p := _proie(8.0); var plat := Vector3(velocity.x, 0, velocity.z)
+	if not lourd and coup_t >= 0.13 and not coup_fait and Input.is_action_pressed("frappe") and actif: lourd = true; coup_n = 24; coup_t = 0.0; velocity.y = 5.6; depenser(28); anim = ""; jouer("fracas", 1.0, 0.06); bruit.emit("serre", 0.7)
+	if p != Vector3.INF and (lourd or not coup_fait): var d := (p - global_position) * Vector3(1, 0, 1); regard = d.normalized() if d.length() > 0.2 else regard; plat = regard * clampf((d.length() - (1.9 if lourd else 1.6) - (0.45 if geant_but > 0.0 else 0.0)) / (0.30 if lourd else 0.16), 0.0, 10.5)
+	elif p != Vector3.INF: plat = plat.move_toward(Vector3.ZERO, 160.0 * dt)
+	velocity = Vector3(plat.x, velocity.y - GRAV * dt * ((0.55 if coup_t < 0.26 else 3.2) if lourd else (0.5 if coup_t < 0.22 else 1.3)), plat.z)
+	if not lourd and not coup_fait and coup_t >= 0.165: coup_fait = true; frappe_.emit(23)
+	if is_on_floor() and coup_t > 0.06:
+		vmax = 0.0; ecrase_v = -2.4 if lourd else -1.2
+		if lourd: coup_n = 28; etat = "frappe"; coup_t = 0.0; coup_fait = false; velocity = Vector3.ZERO; etape = 0; anim = ""; jouer("abat", 1.0, 0.0); secousse = maxf(secousse, 0.6); return
+		if not coup_fait: coup_fait = true; frappe_.emit(23)
+		etat = "sol"; etape = 0; suite_t = 0.45; geste = 0.10; anim = ""; jouer("reception", 1.2, 0.10); bruit.emit("sol", 0.5)
+	elif coup_t > 3.0: etat = "air"
 var serre_cam := 0.0; var fourreau := Vector3.ZERO; var f_vit := Vector3.ZERO                    # pendant une forme (formes.gd) : direction de la hampe tenue en fourreau, vitesse imposée
 var serre_t := 0.0; var serre_n := 0; var vrille := 0.0; var second := false; var boule: MeshInstance3D; var boule_f := 0.0
 signal frappe_(n: int)
 var geant := 0.0; var geant_but := 0.0; var combats := true; var melee := 0.0; var fleuri := 0.0; var elan_cam := 0.0; var sens_y := 1.0; var vers_e := Vector3.ZERO; var arme := 0.0; var prise := 0.0; var coup_n := 0; var coup_t := 0.0; var coup_fait := false; var tampon_f := 0.0; var intouchable := 0.0; var bond := 1.0; var ennemis: Array[Vector3] = []
+var vise: Eteint; var bascule := 0.0; var recentre := 0.0; var ravive_t := 0.0; var ravive := false      # l'adversaire fixé (combat.gd) ; un coup sec de souris ou de stick passe au suivant
+var sac: Sac; var endu := 100.0; var endu_m := 100.0; var endu_t := 0.0; var refus := 0.0; var art := 0; var art_de := Vector3.ZERO; var art_v := 1.0; var av_etat := ""      # l'endurance ne compte qu'au combat : on explore librement
+func peut() -> bool:
+	if endu > 0.0 or melee < 0.4: return true
+	refus = 1.0; return false
+func depenser(n: int) -> void: if melee > 0.4 and sac: endu = maxf(-12.0, endu - sac.cout(n)); endu_t = 0.45 if endu > 0.0 else 0.95
+func esquive_() -> bool: return Input.is_action_just_pressed("roule") and peut()
+func _souffler(dt: float) -> void:
+	if etat == "roule" and av_etat != "roule": depenser(0)
+	av_etat = etat; refus = maxf(0.0, refus - dt * 3.0); endu_t -= dt
+	if endu_t <= 0.0 and etat not in ["serre", "ravive"]: endu = minf(endu_m, endu + dt * (48.0 if melee > 0.4 else 160.0))
+var lames: Array[Node3D] = []; var fourreaux: Array[Node3D] = []; var arme_k := 0
+func prendre_arme(k: int) -> void:
+	arme_k = k
+	if lames.is_empty():
+		var bois := Node3D.new(); hampe.add_child(bois); for x in hampe.get_children(): if x is MeshInstance3D: x.reparent(bois)
+		lames.append(bois); fourreaux.append(Node3D.new()); hampe.add_child(fourreaux[0])
+		for i in 3: var l := Tenue.sabre(self, i); hampe.add_child(l[0]); hampe.add_child(l[1]); lames.append(l[0]); fourreaux.append(l[1])
+	for x in hampe.get_node("Braise").get_children(): if x != boule: x.visible = k == 0
+	_degainer()
+func _degainer() -> void:                                                 # au fourreau sur le dos, nue dans la main
+	var nue := hampe.get_parent() == dos_ and hampe.transform.is_equal_approx(AU_DOS) or etat == "forme"
+	for i in lames.size(): lames[i].visible = i == arme_k; fourreaux[i].visible = i == arme_k and nue
+	if arme_k > 0: (lames[arme_k].get_node("Acier") as Node3D).visible = not nue
+func raviver() -> void: etat = "ravive"; ravive_t = 0.0; ravive = false; attente = ""; immobile = 0.0; arme = 3.0; anim = ""; jouer("lanterne", 2.3, 0.10); bruit.emit("fouet", 0.35)
 func _frapper(n: int, veut: Vector3) -> void:
-	tampon_f = 0.0; arme = 3.2; etat = "frappe"; coup_n = n; coup_t = 0.0; coup_fait = false; second = false; attente = ""; immobile = 0.0; bond = 0.4 if n < 3 else 0.9
+	tampon_f = 0.0; arme = 3.2; etat = "frappe"; coup_n = n; coup_t = 0.0; coup_fait = false; second = false; attente = ""; immobile = 0.0; bond = float(PORTEES.get(n, 0.4 if n < 3 or n > 20 else 0.9)); suite_t = 0.0
 	if veut.length() > 0.1: regard = veut.normalized()
 	var mieux := 1e9; var ou := Vector3.INF                               # le coup se tourne de lui-même vers l'ennemi visé
 	for e in ennemis:
 		var d := e - global_position; d.y = 0.0; var l := d.length(); if l > 5.5 or l < 0.05: continue
 		var s := l - 3.0 * d.normalized().dot(regard); if s < mieux and d.normalized().dot(regard) > -0.35 + (0.35 if veut.length() > 0.1 else 0.0) - (0.7 if l < 2.4 else 0.0): mieux = s; ou = e
-	if ou != Vector3.INF: var d2 := ou - global_position; d2.y = 0.0; regard = d2.normalized(); bond = clampf(d2.length() - 1.55, 0.0, 2.9)
-	if n >= 5: bond = 0.0
-	anim = ""; jouer(COUPS[n][0], 1.0, 0.045 if n < 5 else 0.02); bruit.emit("fouet", 0.55 + 0.2 * n)
+	if vise and vise.global_position.distance_to(global_position) < (9.0 if n in [5, 6] else 6.5): ou = vise.global_position
+	depenser(n); art = 0; art_v = sac.vit() if sac else 1.0; if n in [5, 6] and arme_k == 1: art = 1; art_de = global_position; n = 3; coup_n = 3; art_v = 1.6; intouchable = maxf(intouchable, 0.45)
+	elif n in [5, 6] and arme_k == 2: art = 2; n = 3; coup_n = 3
+	touche_ = ou != Vector3.INF and art != 1
+	if ou != Vector3.INF: var d2 := ou - global_position; d2.y = 0.0; regard = d2.normalized(); bond = clampf(d2.length() - (2.3 if n == 21 else 1.55) - (0.45 if geant_but > 0.0 else 0.0), 0.0, 4.2 if n == 26 else 2.9); if art == 1: bond = d2.length() + 2.6
+	elif art == 1: bond = 5.0
+	if n in [5, 6]: bond = 0.0
+	anim = ""; jouer(COUPS[n][0], art_v, 0.02 if n in [5, 6] else 0.045); bruit.emit("fouet", 0.55 + 0.2 * int(FAMILLE.get(n, n)))
 func _serrer(dt: float, veut: Vector3) -> void:                          # le coup retenu : la braise enfle, un palier, deux paliers, puis on relâche
 	serre_t += dt; arme = 3.2; velocity.y -= GRAV * dt; var plat := Vector3(velocity.x, 0, velocity.z).move_toward(veut * 1.7, 30.0 * dt); velocity.x = plat.x; velocity.z = plat.z; jouer("serre", 1.0 + serre_n * 0.35, 0.10)
 	var d := vers_proche(); _tourner(d if d != Vector3.ZERO else veut, 6.0, dt)
@@ -88,7 +151,7 @@ func _serrer(dt: float, veut: Vector3) -> void:                          # le co
 	if n > serre_n: serre_n = n; boule_f = 1.6; secousse = maxf(secousse, 0.12 + 0.14 * n); bruit.emit("palier", float(n))
 	if n > 0: secousse = maxf(secousse, 0.03 + 0.05 * n)
 	if not is_on_floor(): etat = "air"
-	elif actif and Input.is_action_just_pressed("roule"):
+	elif actif and esquive_():
 		etat = "roule"; roul = 0.55; anim = ""; if veut.length() > 0.1: regard = veut.normalized()
 		jouer("roulade", 1.2, 0.05); bruit.emit("roule", 0.6)
 	elif tampon > 0.0: _sauter()
@@ -110,14 +173,15 @@ func lier(v: Vector3) -> void:                                            # les 
 func encaisser(de: Vector3) -> bool:                                      # la roulade traverse les coups
 	if etat == "roule" and roul > 0.10 and intouchable <= 0.0 and actif: esquive.emit(de); return false
 	if intouchable > 0.0 or etat == "roule" and roul > 0.10 or etat in ["pique", "grimpe", "forme", "lien"] or not actif: return false
+	if arme_k == 2 and etat == "frappe" and coup_t < float(COUPS[coup_n][1]) + 0.05: intouchable = 0.7; secousse = maxf(secousse, 0.6); return true      # Basalte : le coup lancé ne s'arrête plus, même sous le choc
 	var d := global_position - de; d.y = 0.0; d = d.normalized(); etat = "touche"; coup_t = 0.0; velocity = d * 8.5 + Vector3.UP * 1.5; regard = -d; intouchable = 1.0; arme = 3.0; attente = ""; anim = ""; jouer("touche", 1.0, 0.02); secousse = maxf(secousse, 0.6); return true
 func _tenir(dt: float) -> void:                                           # la hampe suit les deux mains ; en courant, la seule main droite, pointe vers l'arrière
 	var gs := sq.global_transform; var md := gs * sq.get_bone_global_pose(sq.find_bone("hand_r")) * Vector3(0, 0.09, 0); var mg := gs * sq.get_bone_global_pose(sq.find_bone("hand_l")) * Vector3(0, 0.09, 0)
-	var deux := etat in ["frappe", "pique", "touche", "serre", "lien"] or anim == "garde"; var bc := gs.basis.orthonormalized(); var ax := (mg - md).normalized() if deux else (bc * Vector3(-0.30, 0.42, -0.86)).normalized(); var o := md - ax * (0.62 if deux else 0.80)
+	var deux := etat in ["taille", "frappe", "pique", "touche", "serre", "lien"] or anim == "garde"; var bc := gs.basis.orthonormalized(); var ax := (mg - md).normalized() if deux else (bc * Vector3(-0.30, 0.42, -0.86)).normalized(); var o := md - ax * (0.62 if deux else 0.80)
 	var haut := Vector3.UP if absf(ax.y) < 0.92 else regard; var bx := (haut - ax * haut.dot(ax)).normalized()
 	if etat == "forme" and fourreau != Vector3.ZERO: ax = fourreau; o = mg - ax * 0.36; bx = (haut - ax * haut.dot(ax)).normalized()
 	var but := dos_.global_transform.affine_inverse() * Transform3D(Basis(bx, ax, bx.cross(ax)), o)
-	prise = minf(1.0, prise + dt * 8.0); hampe.transform = but if etat == "frappe" and coup_t > 0.07 or etat in ["forme", "lien"] else hampe.transform.interpolate_with(but, 1.0 - exp(-lerpf(9.0, 26.0, prise) * dt))
+	prise = minf(1.0, prise + dt * 8.0); hampe.transform = but if etat in ["frappe", "taille"] and coup_t > 0.07 or etat in ["forme", "lien"] else hampe.transform.interpolate_with(but, 1.0 - exp(-lerpf(9.0, 26.0, prise) * dt))
 var chapeau: Node3D                                                      # le sommet du chapeau : un papillon s'y pose quand on ne bouge plus
 func charger(mo: Monde) -> Node3D:                                       # le feu se rassemble dans la main droite, puis se comprime d'un coup avant le lancer
 	var h := _attache("hand_r"); var q := QuadMesh.new(); q.size = Vector2(1.8, 1.8); var ma: ShaderMaterial = mo.shader("boule", {"charge": 0.0, "serre": 0.0}); var n := _piece(h, q, ma, Transform3D(Basis(), Vector3(0, 0.09, 0))); n.cast_shadow = 0; n.extra_cull_margin = 1.0; n.name = "Boule"
@@ -192,7 +256,8 @@ func _volter(dt: float, veut: Vector3, allait: Vector3) -> bool:         # demi-
 
 func _unhandled_input(e: InputEvent) -> void:
 	if not actif: return
-	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED: lacet -= e.relative.x * sensi; tangage = clampf(tangage - e.relative.y * sensi * sens_y, -1.25, 0.9); souris_t = 0.0
+	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and vise: bascule += e.relative.x / 170.0
+	elif e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED: lacet -= e.relative.x * sensi; tangage = clampf(tangage - e.relative.y * sensi * sens_y, -1.25, 0.9); souris_t = 0.0
 	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_WHEEL_UP: dist = maxf(2.6, dist - 0.4)
 	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_WHEEL_DOWN: dist = minf(8.0, dist + 0.4)
 
@@ -201,10 +266,11 @@ func _physics_process(dt: float) -> void:
 	tampon = 0.13 if actif and Input.is_action_just_pressed("saute") else tampon - dt; coyote = 0.12 if is_on_floor() else coyote - dt; geste = maxf(0.0, geste - dt)
 	var plat := Vector3(velocity.x, 0, velocity.z); var prof := Monde.MER - global_position.y; var dans_eau := prof > 1.15 and monde.sous(global_position) < Monde.MER - 1.1
 	if etat == "grimpe": _grimper(dt); return
-	tampon_f = 0.22 if actif and Input.is_action_just_pressed("frappe") else tampon_f - dt; intouchable = maxf(0.0, intouchable - dt); arme = maxf(0.0, arme - dt); if not ennemis.is_empty() and arme > 0.0: arme = maxf(arme, 1.0)
+	suite_t = maxf(0.0, suite_t - dt); _souffler(dt); tampon_f = 0.22 if actif and Input.is_action_just_pressed("frappe") and peut() else tampon_f - dt; intouchable = maxf(0.0, intouchable - dt); arme = maxf(0.0, arme - dt); if not ennemis.is_empty() and arme > 0.0: arme = maxf(arme, 1.0)
 	if tampon_f > 0.0 and actif:
-		if etat == "sol" and geste <= 0.0 or etat == "roule" and roul < 0.16: _frapper(1, veut)
+		if etat == "sol" and geste <= 0.0 or etat == "roule" and roul < 0.16: _attaquer(veut)
 		elif etat in ["air", "plane"] and global_position.y - monde.sous(global_position) > 2.6: etat = "pique"; tampon_f = 0.0; arme = 3.0; coup_t = 0.0; velocity = regard * 4.0 + Vector3.UP * 3.0; anim = ""; jouer("pique", 1.0, 0.06); bruit.emit("fouet", 0.8)
+		elif etat == "air" and (global_position.y - monde.sous(global_position) > 0.45 or velocity.y > 1.0): _tailler()
 	if dans_eau and etat != "nage" and velocity.y < 1.0: etat = "nage"; bruit.emit("plouf", clampf(-velocity.y / 14.0, 0.25, 1.0)); velocity.y *= 0.25
 	if veut.length() > 0.1 or etat != "sol":
 		attente = ""; immobile = 0.0
@@ -227,31 +293,39 @@ func _physics_process(dt: float) -> void:
 			if roul <= 0.0: etat = "sol" if is_on_floor() else "air"
 			if tampon > 0.0 and coyote > 0.0: _sauter()
 		"serre": _serrer(dt, veut)
+		"ravive":                                                         # il lève sa lanterne et souffle dessus : à découvert le temps de le faire
+			ravive_t += dt; plat = plat.move_toward(veut * 1.5, 30.0 * dt); velocity = Vector3(plat.x, velocity.y - GRAV * dt, plat.z); _tourner(veut, 4.0, dt)
+			if not is_on_floor(): etat = "air"
+			elif actif and ravive_t > 0.62 and esquive_():
+				etat = "roule"; roul = 0.55; anim = ""; if veut.length() > 0.1: regard = veut.normalized()
+				jouer("roulade", 1.2, 0.05); bruit.emit("roule", 0.6)
+			elif ravive_t > 1.05: etat = "sol"
 		"forme": velocity = f_vit; vmax = 0.0
 		"lien":                                                           # n'importe quel geste neuf l'abrège
 			lien_t += dt; velocity = Vector3(0, velocity.y - GRAV * dt, 0); plat = Vector3.ZERO; vmax = 0.0
-			if actif and lien_t > 0.10 and Input.is_action_just_pressed("roule"): etat = "roule"; roul = 0.55; anim = ""; jouer("roulade", 1.2, 0.05); bruit.emit("roule", 0.6)
+			if actif and lien_t > 0.10 and esquive_(): etat = "roule"; roul = 0.55; anim = ""; jouer("roulade", 1.2, 0.05); bruit.emit("roule", 0.6)
 			elif actif and lien_t > 0.16 and Input.is_action_just_pressed("frappe"): etat = "sol"; tampon_f = 0.0; _frapper(1, veut)
 			elif actif and tampon > 0.0 and coyote > 0.0: _sauter()
 			elif lien_t > 0.66 and veut.length() > 0.1 or lien_t > 1.0: etat = "sol"
 		"frappe":                                                         # préparer, frapper en une image, tenir la pose ; l'appui est retenu, l'esquive reste possible au retour
-			var c: Array = COUPS[coup_n]; coup_t += dt; var imp: float = c[1]; var deb := maxf(0.0, imp - (0.20 if coup_n == 3 else 0.10)); velocity.y -= GRAV * dt
-			var allant := bond / maxf(0.05, imp - deb) if coup_t >= deb and coup_t < imp + 0.01 and coup_n < 4 else 0.0; plat = regard * allant if allant > 0.0 else plat.move_toward(Vector3.ZERO, 60.0 * dt); velocity.x = plat.x; velocity.z = plat.z
+			var c: Array = COUPS[coup_n]; coup_t += dt * art_v; var imp: float = c[1]; var deb := maxf(0.0, imp - (0.20 if coup_n in [3, 27] else 0.10)); velocity.y -= GRAV * dt
+			var allant := art_v * bond / maxf(0.05, imp - deb) if coup_t >= deb and coup_t < imp + 0.01 and coup_n not in [4, 5, 6, 28] else 0.0; plat = regard * allant if allant > 0.0 else plat.move_toward(Vector3.ZERO, (500.0 if touche_ else 60.0) * dt); velocity.x = plat.x; velocity.z = plat.z      # devant quelqu'un, l'élan s'arrête net : on ne le traverse pas
 			if not coup_fait and coup_t >= imp: coup_fait = true; frappe_.emit(coup_n)
-			if coup_n == 6 and not second and coup_t >= 0.345: second = true; frappe_.emit(7)
-			vrille = smoothstep(0.07, 0.35, coup_t) * TAU * (coup_n - 4) if coup_n >= 5 and coup_t < 0.35 else 0.0
-			if actif and Input.is_action_just_pressed("roule") and (coup_t < imp - 0.05 or coup_t > imp + 0.08) and is_on_floor():
-				etat = "roule"; roul = 0.55; anim = ""; if veut.length() > 0.1: regard = veut.normalized()
+			if not second and (coup_n == 6 and coup_t >= 0.345 or art == 2 and coup_t >= imp + 0.10): second = true; frappe_.emit(7)
+			vrille = smoothstep(0.07, 0.35, coup_t) * TAU * (coup_n - 4) if coup_n in [5, 6] and coup_t < 0.35 else (smoothstep(0.10, 0.29, coup_t) * TAU if coup_n == 27 and coup_t < 0.29 else 0.0)
+			if actif and (coup_t < imp - 0.05 or coup_t > imp + 0.08) and is_on_floor() and esquive_():
+				suite_t = 0.95; etat = "roule"; roul = 0.55; anim = ""; if veut.length() > 0.1: regard = veut.normalized()
 				jouer("roulade", 1.2, 0.05); bruit.emit("roule", 0.6)
 			elif coup_t > float(c[2]):
-				if tampon_f > 0.0: _frapper(coup_n + 1 if coup_n < 3 else 1, veut)
-				elif actif and coup_n < 5 and Input.is_action_pressed("frappe"): etat = "serre"; serre_t = 0.0; serre_n = 0; boule_f = 1.0; anim = ""; bruit.emit("serre", 0.6)
+				if tampon_f > 0.0: _frapper(_suivant() if coup_n not in [4, 5, 6] else SUITES[arme_k][0], veut)
+				elif actif and coup_n not in [5, 6] and Input.is_action_pressed("frappe"): etat = "serre"; serre_t = 0.0; serre_n = 0; boule_f = 1.0; anim = ""; bruit.emit("serre", 0.6)
 				elif tampon > 0.0 and coyote > 0.0: _sauter()
 				elif veut.length() > 0.1 or coup_t > float(c[3]): etat = "sol"
-			if etat == "frappe" and not is_on_floor() and coup_t > imp + 0.15 and coup_n < 4: etat = "air"
+			if etat == "frappe" and not is_on_floor() and coup_t > imp + 0.15 and coup_n not in [4, 28]: etat = "air"
+		"taille": _en_taille(dt); plat = Vector3(velocity.x, 0, velocity.z)
 		"pique":
 			coup_t += dt; plat = regard * 7.0; velocity = Vector3(plat.x, 3.0 if coup_t < 0.12 else -30.0, plat.z)
-			if is_on_floor() and coup_t > 0.1: coup_n = 4; etat = "frappe"; coup_t = 0.0; coup_fait = false; velocity = Vector3.ZERO; vmax = 0.0; anim = ""; jouer("plante", 1.0, 0.0); secousse = maxf(secousse, 0.75); ecrase_v = -2.6; elans = elans_max
+			if is_on_floor() and coup_t > 0.1: coup_n = 4; art = 0; art_v = 1.0; depenser(4); etat = "frappe"; coup_t = 0.0; coup_fait = false; velocity = Vector3.ZERO; vmax = 0.0; anim = ""; jouer("plante", 1.0, 0.0); secousse = maxf(secousse, 0.75); ecrase_v = -2.6; elans = elans_max
 			elif dans_eau or coup_t > 5.0: etat = "air"
 		"touche":
 			coup_t += dt; plat = plat.move_toward(Vector3.ZERO, 26.0 * dt); velocity.x = plat.x; velocity.z = plat.z; velocity.y -= GRAV * dt
@@ -293,7 +367,7 @@ func _physics_process(dt: float) -> void:
 				if global_position.y > Monde.MER: dernier_sur = global_position
 				if tampon > 0.0: _sauter()
 				elif actif and etat == "sol" and geste <= 0.0 and melee < 0.3 and veut.length() > 0.5 and _pousse_mur(veut, dt): return
-				elif actif and Input.is_action_just_pressed("roule"):
+				elif actif and esquive_():
 					etat = "roule"; roul = 0.62
 					if veut.length() > 0.1: regard = veut.normalized()
 				if etat == "roule": anim = ""; jouer("roulade", 1.08, 0.14); bruit.emit("roule", 0.6)
@@ -320,7 +394,7 @@ func _orienter(dt: float) -> void:                                       # cap, 
 	if etat not in ["frappe", "forme"]: vrille = 0.0
 	var but := atan2(regard.x, regard.z)
 	if etat == "forme": cap = but; cap_v = 0.0
-	else: r = ressort(cap, cap_v, cap + wrapf(but - cap, -PI, PI), 0.022 if etat in ["frappe", "touche", "pique", "lien"] else 0.050, dt); cap = wrapf(r.x, -PI, PI); cap_v = r.y
+	else: r = ressort(cap, cap_v, cap + wrapf(but - cap, -PI, PI), 0.022 if etat in ["taille", "frappe", "touche", "pique", "lien"] else 0.050, dt); cap = wrapf(r.x, -PI, PI); cap_v = r.y
 	if etat != "sol": volte = 0.0
 	var bp := Basis(Vector3.UP, cap + vrille) * Basis(Vector3.FORWARD, -penche + appui.y) * Basis(Vector3.RIGHT, couche + appui.x); pivot.position = Vector3(0, 1.1, 0) * smoothstep(0.0, 0.3, couche) - bp * Vector3(0, 1.1, 0) * smoothstep(0.0, 0.3, couche); pivot.basis = bp * Basis.from_scale(Vector3(1.0 - ecrase * 0.5, 1.0 + ecrase, 1.0 - ecrase * 0.5)); _voir()
 
@@ -383,15 +457,21 @@ func _voir() -> void: RenderingServer.global_shader_parameter_set("joueur", glob
 func _process(dt: float) -> void:
 	if actif:
 		var r := Input.get_vector("cam_g", "cam_d", "cam_h", "cam_b", 0.14); var rl := r.length(); elan_cam = move_toward(elan_cam, 1.0 if rl > 0.94 else 0.0, dt * (1.6 if rl > 0.94 else 6.0)); r *= pow(rl, 0.7) * sensi / 0.0028      # zone morte ronde, départ doux, et le regard n'accélère que le stick à fond
+		if vise: bascule += r.x * dt * 7.0; r = Vector2.ZERO
 		lacet -= r.x * dt * (2.5 + 1.4 * elan_cam); tangage = clampf(tangage - r.y * dt * (1.8 + 0.5 * elan_cam) * sens_y, -1.25, 0.9)
 		if r.length() > 0.1: souris_t = 0.0
-	souris_t += dt; var vp := Vector3(velocity.x, 0, velocity.z)
+	souris_t += dt; var vp := Vector3(velocity.x, 0, velocity.z); bascule = move_toward(bascule, 0.0, dt * 2.0)
+	if recentre > 0.0: recentre -= dt; lacet = lerp_angle(lacet, atan2(-regard.x, -regard.z), 1.0 - exp(-12.0 * dt)); tangage = lerpf(tangage, -0.12, 1.0 - exp(-8.0 * dt))
+	if vise and actif and etat != "forme":                                 # fixé : l'adversaire au centre, le héros sur le côté, et le regard monte s'il est grand
+		souris_t = 0.0; var dv := vise.milieu() - global_position; var lv := maxf(1.2, Vector2(dv.x, dv.z).length()); vers_e = vers_e.lerp((dv * Vector3(1, 0, 1)).limit_length(5.0) * 0.24, 1.0 - exp(-5.0 * dt))
+		if Vector2(dv.x, dv.z).length() > 0.7: lacet = lerp_angle(lacet, atan2(-dv.x, -dv.z) + atan2(epaule, lv + dist), 1.0 - exp(-9.0 * dt))
+		tangage = lerpf(tangage, clampf(-0.24 + 0.42 * atan2(dv.y - 1.4, lv), -0.52, 0.08), 1.0 - exp(-6.0 * dt))
 	if souris_t > 1.2 and vp.length() > 3.0 and actif and etat != "plane": lacet = lerp_angle(lacet, atan2(-vp.x, -vp.z), (1.0 - exp(-0.55 * dt)) * clampf(1.0 + vp.normalized().dot(-cam.global_basis.z), 0, 1))
-	if not ennemis.is_empty() and arme > 0.0 and souris_t > 0.9 and actif:      # au combat, la caméra garde doucement l'ennemi le plus proche dans l'image
+	if not ennemis.is_empty() and arme > 0.0 and souris_t > (0.9 if geant_but < 0.05 else 0.35) and actif:      # au combat, la caméra garde doucement l'ennemi le plus proche dans l'image
 		var pe := ennemis[0]; for e in ennemis: if e.distance_to(global_position) < pe.distance_to(global_position): pe = e
 		var de := pe - global_position; var ec := wrapf(lacet - atan2(-de.x, -de.z), -PI, PI); vers_e = vers_e.lerp((de * Vector3(1, 0, 1)).limit_length(5.0) * 0.30, 1.0 - exp(-3.0 * dt))
 		if absf(ec) < 0.34 and de.length() < 7.0: lacet += (0.36 - absf(ec)) * (1.0 if ec >= 0.0 else -1.0) * (1.0 - exp(-1.6 * dt))      # jamais l'un derrière l'autre : l'adversaire reste visible à côté du héros
-		if Vector2(de.x, de.z).length() > 1.2 and absf(wrapf(atan2(-de.x, -de.z) - lacet, -PI, PI)) > 0.45: lacet = lerp_angle(lacet, atan2(-de.x, -de.z), 1.0 - exp(-1.5 * dt))
+		if Vector2(de.x, de.z).length() > 1.2 and absf(wrapf(atan2(-de.x, -de.z) - lacet, -PI, PI)) > 0.45: lacet = lerp_angle(lacet, atan2(-de.x, -de.z), 1.0 - exp(-(1.5 if geant_but < 0.05 else 4.2) * dt))
 	if ennemis.is_empty(): vers_e = vers_e.lerp(Vector3.ZERO, 1.0 - exp(-2.0 * dt))
 	if souris_t > 1.4 and actif and etat == "sol" and vp.length() > 3.0:           # sans la main du joueur, le regard suit la pente : on voit où l'on monte, on voit la vallée en descendant
 		tangage = lerpf(tangage, clampf(-0.13 + atan2(get_real_velocity().y, vp.length()) * 0.42, -0.42, 0.16), 1.0 - exp(-0.6 * dt))
@@ -403,7 +483,7 @@ func _process(dt: float) -> void:
 	visee = visee.lerp((vp * (0.05 if etat == "plane" else 0.10)).limit_length(1.1), 1.0 - exp(-2.2 * dt))                          # la caméra anticipe la direction
 	haut_c = lerpf(haut_c, 1.55 if etat != "nage" else 1.75, 1.0 - exp(-5.0 * dt))
 	var yeux := lisse + Vector3.UP * haut_c; var vl := visee.length(); if vl > 0.05: var tv := _rayon(yeux, yeux + visee / vl * (vl + 0.32), 1); if tv: visee *= maxf(0.0, tv.position.distance_to(yeux) - 0.32) / vl      # jamais le regard dans un mur
-	var but := lisse + visee + vers_e + Vector3.UP * (haut_c - 0.35 * sg - 0.42 * serre_cam + 0.55 * geant); var q := Basis(Vector3.UP, lacet) * Basis(Vector3.RIGHT, tangage - 0.13 * melee); var dd := (dist * (1.0 - 0.13 * serre_cam) + 0.9 * melee * (1.0 - serre_cam) + (1.4 + vit * 0.05 if etat == "plane" else 0.0) + 2.9 * sg + 1.3 * geant + 1.5 * sensations * smoothstep(0.0, 0.7, coup) * smoothstep(1.0, 0.8, coup)) * lerpf(1.0, 0.62, clampf(tangage / 0.9, 0.0, 1.0)); var ec := 0.32 + 0.45 * melee; var tc := _rayon(but, but + q.x * 1.5, 1); if tc: ec = clampf((tc.position.distance_to(but) - 0.34) * 0.5, -0.15, ec)
+	var but := lisse + visee + vers_e + Vector3.UP * (haut_c - 0.35 * sg - 0.42 * serre_cam + 0.55 * geant + (0.35 if vise else 0.0) * minf(1.0, melee)); var q := Basis(Vector3.UP, lacet) * Basis(Vector3.RIGHT, tangage - 0.13 * melee); var dd := (dist * (1.0 - 0.13 * serre_cam) + 0.9 * melee * (1.0 - serre_cam) + (1.4 + vit * 0.05 if etat == "plane" else 0.0) + 2.9 * sg + 1.3 * geant + 1.5 * sensations * smoothstep(0.0, 0.7, coup) * smoothstep(1.0, 0.8, coup)) * lerpf(1.0, 0.62, clampf(tangage / 0.9, 0.0, 1.0)); var ec := 0.32 + 0.45 * melee; var tc := _rayon(but, but + q.x * 1.5, 1); if tc: ec = clampf((tc.position.distance_to(but) - 0.34) * 0.5, -0.15, ec)
 	but = but.lerp(intime_p + Vector3.UP * 0.80, fi); dd = lerpf(dd, intime_d, fi); ec = lerpf(ec, 0.0, fi)
 	lien = move_toward(lien, 1.0 if etat == "lien" and lien_t < 0.52 else 0.0, dt * (18.0 if etat == "lien" and lien_t < 0.52 else 3.2)); var li := lien * lien * (3.0 - 2.0 * lien) * sensations      # le Nœud : à l'épaule, en trois images
 	if etat == "lien" and lien_t <= dt * 1.5: lien_a = wrapf(atan2(-regard.x, -regard.z) - lacet, -PI, PI); lien_a += (1.12 if absf(lien_a + 1.12) < absf(lien_a - 1.12) else -1.12); lien_a = clampf(lien_a, -1.9, 1.9)      # de profil, du côté le plus proche : on voit les deux visages et les crosses entre eux
@@ -446,7 +526,7 @@ func _attendre(dt: float) -> void:
 		_tour_a += 1; attente = "chauffe" if feu else ("froid" if global_position.y > 42.0 and _tour_a % 3 != 0 else ("lanterne" if nuit > 0.5 and _tour_a % 2 == 1 else "horizon"))
 	if attente != "": attente_t = ATTENTES[attente]
 func _porter(dt: float) -> void:                                         # la lanterne quitte la hanche pour la main, puis y retourne
-	var t := 4.05 - attente_t; var main := attente == "lanterne" and t > 0.34 and t < 3.62; leve = move_toward(leve, 1.0 if main else 0.0, dt * 3.0)
+	var t := 4.05 - attente_t; var main := attente == "lanterne" and t > 0.34 and t < 3.62 or etat == "ravive" and ravive_t > 0.10 and ravive_t < 0.85; leve = move_toward(leve, 1.0 if main else 0.0, dt * (3.0 if etat != "ravive" else 7.0))
 	if main:
 		if la.get_parent() != poing: la.reparent(poing)
 		var but := poing.global_position + Vector3.DOWN * 0.15; la.global_position = la.global_position.lerp(but, 1.0 - exp(-30.0 * dt)); la.global_basis = Basis(Vector3.UP, atan2(regard.x, regard.z)) * Basis(Vector3.BACK, 0.10 * sin(t * 5.2) * exp(-0.5 * maxf(0.0, t - 0.6)))
@@ -468,6 +548,7 @@ func _porter(dt: float) -> void:                                         # la la
 	elif etat == "roule" or hampe.get_parent() != dos_ or not hampe.transform.is_equal_approx(AU_DOS):
 		if hampe.get_parent() != dos_: hampe.reparent(dos_)
 		prise = 0.0; hampe.transform = hampe.transform.interpolate_with(EN_TRAVERS if etat == "roule" and roul > 0.12 else AU_DOS, 1.0 - exp(-(22.0 if etat == "roule" else 11.0) * dt))
+	if not lames.is_empty(): _degainer()
 	var br := hampe.get_node("Braise") as Node3D; br.global_basis = Basis(Vector3.UP, br.global_rotation.y) * Basis(Vector3.BACK, 0.16 * sin(Time.get_ticks_msec() * 0.0031) + clampf(velocity.dot(cam.global_basis.x) * 0.03, -0.5, 0.5))     # la cage pend toujours droit
 var pousse := 0.0; var _appuis := {"l": [0.0, Vector3.UP], "r": [0.0, Vector3.UP]}; var _bas := 0.0; var _tenue := 0.0
 func _pieds(dt: float) -> void:                                        # les pieds épousent le relief : le bassin descend vers le plus bas, chaque genou se plie pour son pied

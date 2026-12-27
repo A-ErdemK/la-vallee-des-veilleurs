@@ -1,9 +1,9 @@
 class_name Touches
 ## Commandes : touches physiques (ZQSD sur un clavier français, WASD ailleurs), souris et manette.
 static func installer() -> void:
-	var t := {"avance": [KEY_W, KEY_UP], "recule": [KEY_S, KEY_DOWN], "gauche": [KEY_A, KEY_LEFT], "droite": [KEY_D, KEY_RIGHT], "saute": [KEY_SPACE], "sprint": [KEY_SHIFT], "roule": [KEY_CTRL, KEY_C], "frappe": [KEY_J], "forme": [KEY_K], "agir": [KEY_E], "vent": [KEY_F], "photo": [KEY_P], "pause": [KEY_ESCAPE], "cam_g": [], "cam_d": [], "cam_h": [], "cam_b": []}
-	var axes := {"gauche": [JOY_AXIS_LEFT_X, -1.0], "droite": [JOY_AXIS_LEFT_X, 1.0], "avance": [JOY_AXIS_LEFT_Y, -1.0], "recule": [JOY_AXIS_LEFT_Y, 1.0], "cam_g": [JOY_AXIS_RIGHT_X, -1.0], "cam_d": [JOY_AXIS_RIGHT_X, 1.0], "cam_h": [JOY_AXIS_RIGHT_Y, -1.0], "cam_b": [JOY_AXIS_RIGHT_Y, 1.0], "sprint": [JOY_AXIS_TRIGGER_RIGHT, 1.0]}
-	var boutons := {"saute": [JOY_BUTTON_A], "frappe": [JOY_BUTTON_RIGHT_SHOULDER], "forme": [JOY_BUTTON_LEFT_SHOULDER], "agir": [JOY_BUTTON_X], "vent": [JOY_BUTTON_Y], "photo": [JOY_BUTTON_DPAD_UP], "roule": [JOY_BUTTON_B], "sprint": [JOY_BUTTON_LEFT_STICK], "pause": [JOY_BUTTON_START]}
+	var t := {"avance": [KEY_W, KEY_UP], "recule": [KEY_S, KEY_DOWN], "gauche": [KEY_A, KEY_LEFT], "droite": [KEY_D, KEY_RIGHT], "saute": [KEY_SPACE], "sprint": [KEY_SHIFT], "roule": [KEY_CTRL, KEY_C], "frappe": [KEY_J], "forme": [KEY_K], "agir": [KEY_E], "vent": [KEY_F], "vise": [KEY_Q], "boire": [KEY_R], "sac": [KEY_TAB], "photo": [KEY_P], "pause": [KEY_ESCAPE], "cam_g": [], "cam_d": [], "cam_h": [], "cam_b": []}
+	var axes := {"gauche": [JOY_AXIS_LEFT_X, -1.0], "droite": [JOY_AXIS_LEFT_X, 1.0], "avance": [JOY_AXIS_LEFT_Y, -1.0], "recule": [JOY_AXIS_LEFT_Y, 1.0], "cam_g": [JOY_AXIS_RIGHT_X, -1.0], "cam_d": [JOY_AXIS_RIGHT_X, 1.0], "cam_h": [JOY_AXIS_RIGHT_Y, -1.0], "cam_b": [JOY_AXIS_RIGHT_Y, 1.0], "sprint": [JOY_AXIS_TRIGGER_RIGHT, 1.0], "boire": [JOY_AXIS_TRIGGER_LEFT, 1.0]}
+	var boutons := {"saute": [JOY_BUTTON_A], "frappe": [JOY_BUTTON_RIGHT_SHOULDER], "forme": [JOY_BUTTON_LEFT_SHOULDER], "agir": [JOY_BUTTON_X], "vent": [JOY_BUTTON_Y], "photo": [JOY_BUTTON_DPAD_UP], "vise": [JOY_BUTTON_RIGHT_STICK], "sac": [JOY_BUTTON_BACK], "roule": [JOY_BUTTON_B], "sprint": [JOY_BUTTON_LEFT_STICK], "pause": [JOY_BUTTON_START]}
 	for a in t:
 		if InputMap.has_action(a): continue
 		InputMap.add_action(a, 0.2)
@@ -15,6 +15,9 @@ static func installer() -> void:
 			var j := InputEventJoypadButton.new(); j.button_index = b; j.device = -1; InputMap.action_add_event(a, j)
 	if InputMap.action_get_events("frappe").all(func(e: InputEvent) -> bool: return not e is InputEventMouseButton): var c := InputEventMouseButton.new(); c.button_index = MOUSE_BUTTON_LEFT; InputMap.action_add_event("frappe", c)
 	if InputMap.action_get_events("forme").all(func(e: InputEvent) -> bool: return not e is InputEventMouseButton): var c := InputEventMouseButton.new(); c.button_index = MOUSE_BUTTON_RIGHT; InputMap.action_add_event("forme", c)
+	if InputMap.action_get_events("vise").all(func(e: InputEvent) -> bool: return not e is InputEventMouseButton): var c := InputEventMouseButton.new(); c.button_index = MOUSE_BUTTON_MIDDLE; InputMap.action_add_event("vise", c)
+	for x: Array in [["ui_accept", JOY_BUTTON_A], ["ui_cancel", JOY_BUTTON_B]]:      # dans les menus, A valide et B revient
+		if InputMap.action_get_events(x[0]).all(func(e: InputEvent) -> bool: return not e is InputEventJoypadButton): var c := InputEventJoypadButton.new(); c.button_index = x[1]; c.device = -1; InputMap.action_add_event(x[0], c)
 	appliquer()
 ## Le dernier appareil touché : les conseils montrent ses boutons à lui.
 static var manette := false; static var sony := false
@@ -26,8 +29,8 @@ static func regarder(e: InputEvent) -> bool:                               # vra
 	manette = m
 	if m: var n := Input.get_joy_name(e.device).to_lower(); sony = n.contains("ps") and not n.contains("psp") or n.contains("dualsense") or n.contains("dualshock") or n.contains("sony")
 	return true
-const BOUTONS := {"deplacer": "Stick gauche", "souris": "Stick droit", "saute": "A", "roule": "B", "agir": "X", "vent": "Y", "frappe": "RB", "forme": "LB", "sprint": "RT", "photo": "Flèche haut", "pause": "Start", "sortir": "Start", "clic": "X", "molette": "LT  RT", "jour": "LB", "nuit": "RB", "penche_g": "R3", "penche_d": "Stick droit", "flou": "Flèche haut", "cadre": "Flèche droite", "teinte": "Flèche bas", "heros": "Flèche gauche", "cache": "Y"}
-const SONY := {"A": "Croix", "B": "Rond", "X": "Carré", "Y": "Triangle", "RB": "R1", "LB": "L1", "RT": "R2", "LT  RT": "L2  R2", "Start": "Options"}
+const BOUTONS := {"deplacer": "Stick gauche", "souris": "Stick droit", "saute": "A", "roule": "B", "agir": "X", "vent": "Y", "frappe": "RB", "forme": "LB", "vise": "R3", "boire": "LT", "sac": "Select", "sprint": "RT", "photo": "Flèche haut", "pause": "Start", "sortir": "Start", "clic": "X", "molette": "LT  RT", "jour": "LB", "nuit": "RB", "penche_g": "R3", "penche_d": "Stick droit", "flou": "Flèche haut", "cadre": "Flèche droite", "teinte": "Flèche bas", "heros": "Flèche gauche", "cache": "Y"}
+const SONY := {"A": "Croix", "B": "Rond", "X": "Carré", "Y": "Triangle", "RB": "R1", "LB": "L1", "RT": "R2", "LT": "L2", "Select": "Share", "LT  RT": "L2  R2", "Start": "Options"}
 static func bouton(a: String) -> String: var b: String = BOUTONS.get(a, a); return SONY.get(b, b) if sony else b
 ## Vibration de la manette, dosée par le réglage « Secousses ». Sans manette, rien ne se passe.
 static var force := 1.0
@@ -35,8 +38,8 @@ static func vibrer(faible: float, fort: float, duree: float) -> void:
 	if force > 0.01: for d in Input.get_connected_joypads(): Input.start_joy_vibration(d, clampf(faible * force, 0, 1), clampf(fort * force, 0, 1), duree)
 
 ## Touches choisies par le joueur. Un code tient en quelques lettres : « k » clavier, « m » souris, « b » bouton, « x » gâchette, puis le numéro.
-const DEFAUT := {"avance": "k%d" % KEY_W, "gauche": "k%d" % KEY_A, "recule": "k%d" % KEY_S, "droite": "k%d" % KEY_D, "saute": "k%d" % KEY_SPACE, "sprint": "k%d" % KEY_SHIFT, "roule": "k%d" % KEY_CTRL, "frappe": "m1", "forme": "m2", "agir": "k%d" % KEY_E, "vent": "k%d" % KEY_F, "photo": "k%d" % KEY_P}
-const DEFAUT_M := {"saute": "b0", "sprint": "x5", "roule": "b1", "frappe": "b10", "forme": "b9", "agir": "b2", "vent": "b3", "photo": "b11"}
+const DEFAUT := {"avance": "k%d" % KEY_W, "gauche": "k%d" % KEY_A, "recule": "k%d" % KEY_S, "droite": "k%d" % KEY_D, "saute": "k%d" % KEY_SPACE, "sprint": "k%d" % KEY_SHIFT, "roule": "k%d" % KEY_CTRL, "frappe": "m1", "forme": "m2", "agir": "k%d" % KEY_E, "vent": "k%d" % KEY_F, "vise": "k%d" % KEY_Q, "boire": "k%d" % KEY_R, "sac": "k%d" % KEY_TAB, "photo": "k%d" % KEY_P}
+const DEFAUT_M := {"saute": "b0", "sprint": "x5", "roule": "b1", "frappe": "b10", "forme": "b9", "agir": "b2", "vent": "b3", "vise": "b8", "boire": "x4", "sac": "b4", "photo": "b11"}
 const FICHIER := "user://touches.json"
 static var choix := {}; static var choix_m := {}
 static func code(a: String, m: bool) -> String: return (choix_m if m else choix).get(a, (DEFAUT_M if m else DEFAUT).get(a, ""))

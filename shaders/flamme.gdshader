@@ -10,7 +10,7 @@ void vertex() {
 }
 float smax(float a, float b, float k) { float h = clamp(0.5 + 0.5 * (a - b) / k, 0.0, 1.0); return mix(b, a, h) + k * h * (1.0 - h); }
 void fragment() {
-	float t = floor(TIME * 15.0) / 15.0 + graine * 3.7, y = 1.0 - UV.y, x = (UV.x - 0.5) * prop, d = -1.0;
+	float t = floor(TIME * CADENCE) / CADENCE + graine * 3.7, y = 1.0 - UV.y, x = (UV.x - 0.5) * prop, d = -1.0;
 	x += (0.055 * sin(t * 2.3 + y * 4.0) + 0.030 * sin(t * 4.9 - y * 9.0) + 0.05 * (vn(vec2(y * 3.0 - t * 1.9, graine)) - 0.5)) * y;                   // le vent couche toute la masse
 	for (int k = 0; k < 5; k++) {
 		float i = float(k), s = t * (0.75 + 0.35 * h21(vec2(i, graine))) + i * 1.7, c = (i - 2.0) * 0.085 * prop / 0.607, m = 1.0 - abs(i - 2.0) * 0.27;
@@ -29,7 +29,7 @@ void fragment() {
 	if (d < -0.036) discard;      // rien à peindre ici : on s'épargne les poils
 	float fil = vn(vec2(x * 62.0 + 3.0 * sin(y * 5.0 - t * 2.0), y * 4.2 - t * 5.2 + graine)), gros = vn(vec2(x * 24.0, y * 3.0 - t * 3.4 + graine * 2.0)), dd = d + (fil - 0.5) * 0.030 + (gros - 0.5) * 0.030;      // les poils du pinceau, puis la matière
 	vec3 c = teinte_feu(dd, 0.003, 0.017, 0.038 + 0.030 * y, 0.064 + 0.055 * y, 0.090 + 0.16 * y);
-	if (recul > 0.0) c = mix(mix(L(vec3(0.27, 0.035, 0.075)), L(vec3(0.54, 0.10, 0.07)), step(0.004, dd)), L(vec3(0.90, 0.24, 0.07)) * 1.35, step(0.034 + 0.03 * y, dd));       // la nappe du fond ne monte jamais jusqu'au jaune
-	float tr = step(0.71, fil) * step(0.012, dd) * smoothstep(0.12, 0.40, y); c = mix(c, c * vec3(0.92, 0.42, 0.26), tr * 0.75);                                                                                       // des traits plus sombres laissés par les poils
-	ALBEDO = c; ALPHA = step(-0.006, dd) * force;
+	if (recul > 0.0) c = mix(L(vec3(0.30, 0.10, 0.07)), L(vec3(0.72, 0.27, 0.10)) * 1.15, fondu(0.0, 0.07 + 0.05 * y, dd));       // la nappe du fond ne monte jamais jusqu'au jaune
+	float tr = smoothstep(0.62, 0.80, fil) * smoothstep(0.0, 0.03, dd) * smoothstep(0.12, 0.40, y); c = mix(c, c * vec3(0.90, 0.62, 0.42), tr * 0.40);                                                                                       // des traits plus sombres laissés par les poils
+	ALBEDO = c; ALPHA = smoothstep(-0.012, 0.020 + 0.030 * y, dd) * mix(1.0, 0.62, smoothstep(0.35, 1.0, y)) * (recul > 0.0 ? 0.62 : 1.0) * force;
 }

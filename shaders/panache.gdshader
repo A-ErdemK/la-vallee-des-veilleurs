@@ -5,7 +5,7 @@ render_mode unshaded, cull_disabled, shadows_disabled, fog_disabled, depth_draw_
 uniform float tete = 0.0; uniform float queue = 0.0; uniform float graine = 0.0; uniform float rap = 4.0; uniform float vitesse = 1.0; uniform float force = 1.0; uniform float base = 0.34;
 #include "crosse.gdshaderinc"
 void fragment() {
-	float t = floor(TIME * 15.0) / 15.0, x = UV.x, v = UV.y, X = x * rap;
+	float t = floor(TIME * CADENCE) / CADENCE, x = UV.x, v = UV.y, X = x * rap;
 	float vie = smoothstep(queue - 0.10, queue + 0.30, x + (vn(vec2(X * 2.0 + graine, v * 5.0)) - 0.5) * 0.45), nez = step(x + (vn(vec2(v * 7.0, graine)) - 0.5) * 0.06, tete);
 	float taille = smoothstep(0.0, 0.22, x) * smoothstep(1.02, 0.80, x) * vie * force;                          // la nappe s'effile aux deux bouts et meurt par la queue
 	float d = -1.0, lit = base * taille + 0.10 * (vn(vec2(X * 1.7 - t * 3.0 * vitesse, graine)) - 0.5) * taille; d = (lit - v) * 1.1;
@@ -14,7 +14,8 @@ void fragment() {
 		vec2 p = vec2(fract(P) - 0.5, (v - lit * 0.72) / ((1.04 - 1.1 * base) * e)); d = max(d, crosse(p, g * 2.0 - 1.0) * 0.52 * e);
 	}
 	float fil = vn(vec2(X * 1.6 - t * 5.0 * vitesse + graine, v * 21.0 + 1.6 * sin(X * 2.2 - t * 3.0 + v * 4.0))), dd = d + (fil - 0.5) * 0.022;      // les poils du pinceau
-	float encre = step(-0.020, d), feu = step(0.012, dd), clair = step(0.042, dd), jaune = step(0.082, dd), blanc = step(0.24 + 0.25 * v, dd) + step(v + 0.05 * (fil - 0.5), 0.08 * taille); float tr = step(fract(v * 13.0 + 0.7 * sin(X * 1.9 - t * 4.0 * vitesse) + 0.35 * fil), 0.13) * step(v, lit) * step(0.03, d);
-	vec3 c = L(vec3(0.27, 0.035, 0.075)); c = mix(c, L(vec3(0.86, 0.15, 0.06)) * 1.4, feu); c = mix(c, L(vec3(1.0, 0.42, 0.09)) * 1.7, clair); c = mix(c, L(vec3(1.0, 0.72, 0.24)) * 1.9, jaune); c = mix(c, L(vec3(1.0, 0.97, 0.82)) * 2.3, clamp(blanc, 0.0, 1.0)); c = mix(c, L(vec3(0.55, 0.07, 0.06)), tr * (1.0 - clamp(blanc, 0.0, 1.0)));
-	ALBEDO = c; ALPHA = encre * nez * step(0.02, taille);
+	float tr = smoothstep(0.60, 0.80, fil) * smoothstep(0.0, 0.05, d), coeur = smoothstep(0.17 * taille, 0.0, v + 0.05 * (fil - 0.5)) * taille;
+	vec3 c = teinte_feu(max(dd * mix(0.55, 1.15, smoothstep(0.35, 0.68, fil)), coeur * 0.42), 0.004, 0.060, 0.160, 0.320, 0.46); c = mix(c, c * vec3(0.86, 0.55, 0.36), tr * (1.0 - coeur) * 0.55);
+	// la nappe est pleine contre la lame et devient un voile vers la crête : on voit le décor au travers
+	ALBEDO = c; ALPHA = smoothstep(-0.018, 0.050, dd) * mix(1.0, 0.36, smoothstep(0.06, 0.80, v)) * mix(0.72, 1.0, max(coeur, smoothstep(0.32, 0.60, fil))) * nez * 0.82 * smoothstep(0.0, 0.10, taille) * smoothstep(1.0, 3.6, -VERTEX.z);      // trop près de l'œil, le feu s'efface au lieu de boucher la vue
 }

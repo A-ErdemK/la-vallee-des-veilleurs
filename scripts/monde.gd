@@ -18,6 +18,8 @@ var ciel: ShaderMaterial
 var eau: ShaderMaterial
 var monts: Array[ShaderMaterial] = []
 var env: Environment
+var vif := 1.18; var grave := 0.0                                         # grave : 1 dans une arène, les couleurs se taisent et les ombres se creusent
+func aggraver(x: float) -> void: grave = x; env.adjustment_saturation = vif * lerpf(1.0, 0.86, x); env.adjustment_contrast = lerpf(1.06, 1.15, x)
 var soleil: DirectionalLight3D
 var cellules: Array[Node3D] = []
 var b1 := FastNoiseLite.new()
@@ -208,6 +210,7 @@ func _matieres() -> void:
 		"tour": shader("matiere", {"mousse": 0.42, "detache": 1.0}),
 	}
 	for q in [["ruine", "pierre", 0.40], ["tour", "pierre", 0.26], ["fut", "pierre", 0.40], ["PathRocks", "pierre", 0.55], ["Rocks", "falaise", 0.22], ["Ecorce_doree", "ecorce", 0.55], ["Ecorce_crosse", "ecorce", 0.40], ["Ecorce_morte", "ecorce", 0.55]]: _peindre(mats[q[0]], q[1], q[2])
+	for q in ["Ecorce_doree", "Ecorce_crosse", "Ecorce_morte"]: (mats[q] as ShaderMaterial).set_shader_parameter("ouvre", true)      # un tronc ne cache jamais un duel
 	for q in [["Chapeaux", "Feuille_Chapeaux"], ["Capuche", "Feuille_Capuche"], ["Crosse", "Feuille_Crosse"], ["Buisson", "Feuille_Buisson"]]:
 		var f: ShaderMaterial = mats[q[1]]; mats["Coeur_" + q[0]] = shader("coeur", {"bas": (f.get_shader_parameter("bas") as Color).lightened(0.02), "haut": f.get_shader_parameter("haut"), "autre": f.get_shader_parameter("autre"), "cime": f.get_shader_parameter("cime")})
 
@@ -555,7 +558,7 @@ func regler(t: float) -> void:
 	var fs := 1.0 - smoothstep(0.52, 0.66, t); _astre = [Vector4(0, 0, 1, 0.77) if t > 0.68 else Vector4(0.0 if aube else 1.0, 1.0 if aube else 0.0, 0, tan(ang)), Vector4(0.86 * fs + 0.45 * nuit, 0.62 * fs + 0.42 * nuit, fs, 0)]
 	for x in eclaires: x.set_shader_parameter("astre", _astre[0]); x.set_shader_parameter("force_l", _astre[1])
 	soleil.look_at_from_position(dl * 10.0, Vector3.ZERO); soleil.light_color = Color(g.call(["ffc98a", "ff9f62", "ff7f5c", "8fa6ff", "9db4ff"])); soleil.light_energy = lerpf(2.45, 1.45, clampf(t / 0.6, 0, 1)) * (1.0 - smoothstep(0.55, 0.68, t)) + 0.80 * nuit
-	env.background_color = hz; env.ambient_light_color = g.call(["a9b4d6", "a496c8", "7f74bd", "5566b4", "4c62b0"]); env.ambient_light_energy = lerpf(0.64, 0.52, t); env.adjustment_saturation = lerpf(1.28, 1.18, clampf(t / 0.6, 0, 1))
+	env.background_color = hz; env.ambient_light_color = g.call(["a9b4d6", "a496c8", "7f74bd", "5566b4", "4c62b0"]); env.ambient_light_energy = lerpf(0.64, 0.52, t); vif = lerpf(1.28, 1.18, clampf(t / 0.6, 0, 1)); aggraver(grave)
 	env.fog_light_color = g.call(["b59fae", "b57f95", "8a5a92", "3d4b88", "243a6b"]) if not aube else g.call(["b2b4c8", "bd95a8", "8c6c9e", "434f8c", "243a6b"]); env.fog_sun_scatter = lerpf(0.24, 0.20, nuit);      # l'air est mauve et frais ; vers le soleil il devient or
 	env.fog_light_energy = lerpf(0.95, 0.8, t) + 0.35 * nuit; env.fog_height = lerpf(9.0, 13.0, nuit); env.fog_height_density = lerpf(0.018, 0.042, smoothstep(0.35, 0.9, t)); env.fog_density = 0.72 if not aube else lerpf(0.44, 0.72, smoothstep(0.2, 0.8, t))
 	var br := env.fog_light_color.srgb_to_linear() * env.fog_light_energy; for x in hauts: x.set_shader_parameter("brume", Vector4(br.r, br.g, br.b, lerpf(0.62, 0.50, nuit)))

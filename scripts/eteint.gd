@@ -52,7 +52,7 @@ var genre := 0; var coiffe: MeshInstance3D; var coiffe_t := Transform3D.IDENTITY
 func habiller(g: int) -> void:
 	genre = g; pvm = FROIDS[g]; scale = Vector3.ONE * float(TAILLES[g]); voute = 0.17 if g == 1 else 0.0; chale.visible = g == 1; etage.visible = g == 3
 	coiffe.transform = coiffe_t * Transform3D(Basis.from_scale([Vector3.ONE, Vector3(0.86, 0.90, 0.86), Vector3(1.34, 0.62, 1.34), Vector3(1.10, 1.0, 1.10)][g]), Vector3.ZERO)
-func ranger() -> void: etat = "loin"; visible = false; fumee.emitting = false; or_.emitting = false; lueur.visible = false; eleve = false; repond = false; montre = 0; vecu = 0.0; lent = 1.0 if grand < 1.5 else lent; combat.rendre(self)
+func ranger() -> void: etat = "loin"; brule = 0; visible = false; fumee.emitting = false; or_.emitting = false; lueur.visible = false; eleve = false; repond = false; montre = 0; vecu = 0.0; lent = 1.0 if grand < 1.5 else lent; combat.rendre(self)
 func asseoir(p: Vector3, c: float) -> void:                               # il attend, adossé à la lanterne qu'il a soufflée
 	global_position = p; y = p.y; cap = c; etat = "veille"; t = 0.0; revenu = 0.0; visible = true; masque.visible = true; fumee.restart(); fumee.emitting = true; or_.emitting = false; recul = Vector3.ZERO; suite = false; ap.stop(); ap.play("assis"); _p("parti", 0.0); mk.set_shader_parameter("cache", 0.0)
 func douter() -> void: etat = "doute"; t = 0.0; geste = ""; patience = combat.veille.patience(); ap.stop(); ap.play("e_coup", 0.15)
@@ -79,10 +79,12 @@ func attaquer() -> void: suite = false; repond = false; geste = "e_coup" if elev
 var li_p := Vector3.ZERO; var li_v := Vector3.ZERO
 func lier(p: Vector3, v: Vector3) -> void:                                # les crosses sont prises : il pousse, tenu à la bonne distance
 	li_p = p; li_v = v; etat = "lien"; t = 0.0; suite = false; geste = ""; eclair = 0.6; gel = 0.0; recul = Vector3.ZERO; ap.stop(); ap.play("noeud", 0.0)
+var brule := 0
 func toucher(n: int, d: Vector3) -> void:
-	var f: float = {1: 1.0, 2: 1.0, 3: 2.0, 4: 2.0, 5: 2.0, 6: 2.0, 7: 2.0, 8: 3.0, 9: 2.5, 10: 3.0, 11: 2.5, 12: 6.0, 13: 9.0}[n]; if etat == "brise" and n < 13: f *= 1.3 if longue <= 0.0 else 1.6
+	var f: float = {0: 4.0, 1: 1.0, 2: 1.0, 3: 2.0, 4: 2.0, 5: 2.0, 6: 2.0, 7: 2.0, 8: 3.0, 9: 2.5, 10: 3.0, 11: 2.5, 12: 6.0, 13: 9.0}[n]; if n in range(1, 8): f *= combat.jeu.sac.force() * combat.mult
+	if etat == "brise" and n < 13: f *= 1.3 if longue <= 0.0 else 1.6
 	if geste == "e_souffle" and etat == "frappe" and t < 1.0: eclair = 0.5; return                # la poitrine pleine de vent, rien ne l'ébranle
-	if n >= 8 and colere: combat.duel.raviver()
+	if n >= 8 and colere and maitre: combat.duel.raviver()
 	if eleve and pv - f <= 0.0 and montre < 1 and vecu < 14.0: f = maxf(0.0, pv - 0.5)
 	pv -= f; eclair = 1.0; recul = d * (3.6 if n < 3 else 7.5); gel = 0.07 if n < 3 else 0.11
 	if pv <= 0.0:
@@ -96,10 +98,16 @@ func toucher(n: int, d: Vector3) -> void:
 		return
 	if geste == "e_souffle" and etat == "frappe" or maitre and colere and n < 3 and etat == "frappe": return
 	if etat == "frappe" and t > 0.45 and t < 0.75 and n < 3: return                          # le coup déjà parti va au bout : il faut l'esquiver
+	if resurgit:                                                           # un gardien ne tressaille pas : il encaisse, jusqu'à ce que sa posture cède
+		if _plie(n, f, d): return
+		recul *= 0.35; return
 	if maitre or pvm > 4.5:
 		if armure > 0.0 and n < 3 or etat == "frappe" and n < 3: recul *= 0.4; return      # il encaisse et prépare sa riposte
 		if n >= 3: armure = 4.0 if colere else (2.8 if maitre else 1.6)
+	if maitre:                                                             # trois coups de suite, pas un de plus : il se raidit et répond
+		plie_n += 1; if plie_n >= (1 if colere else 2) and not combat.jeu.opt["doux"]: plie_n = 0; armure = 2.6; repos = 0.0; combat.pause = 0.0
 	combat.rendre(self); etat = "touche"; t = 0.0; ap.stop(); ap.play("e_touche", 0.02)
+var plie_n := 0; var suite_n := 0
 var vecu := 0.0; var armure := 0.0; var traits := 0; var loin_t := 0.0; var vers := Vector3.INF
 func rester(p: Vector3, v: Vector3) -> void: asseoir(p, atan2(v.x - p.x, v.z - p.z)); etat = "debout"; vers = v; chaud = 1.0; revenu = 1.0; fumee.emitting = false; ap.play("e_debout"); ap.seek(3.5, true)      # partie reprise : il est encore là
 func _mur(d: Vector3) -> bool: return not j._rayon(global_position + Vector3.UP * 0.8, global_position + Vector3.UP * 0.8 + d.normalized() * 0.7, 3).is_empty()
@@ -120,19 +128,20 @@ func avancer(dt: float) -> void:
 			if maitre and colere and geste != "e_souffle" and t < dt * 1.5:
 				var ha := randf(); if ha < 0.30: souffler(); return
 				if ha < 0.68 or traits == 0: traits += 1; geste = "e_trait"; etat = "trait"; t = 0.0; ap.stop(); ap.play("degaine", 0.12); combat.duel.viser(); return
-			va = dir * (4.4 if not colere else 5.6); if dist < 3.1 + 1.7 * (grand - 1.0): etat = "frappe"; t = 0.0; fait = false; ap.stop(); ap.play(geste, 0.10); combat.jeu.so.jouer("arme", 0.8, randf_range(0.95, 1.05))
+			va = dir * (4.4 if not colere else 5.6); if dist < _depart(): etat = "frappe"; t = 0.0; fait = false; ap.stop(); ap.play(geste, 0.10); combat.jeu.so.jouer("arme", 0.8, randf_range(0.95, 1.05))
 			elif t > 3.0: combat.rendre(self); etat = "guette"; t = 0.0; repos = 1.0
 		"frappe":
 			var t_av := t - dt; if colere and geste != "e_souffle": t += dt * 0.18
-			if geste != "e_souffle" and t >= float(FRAPPES[geste][0]) - 0.42 and t_av < float(FRAPPES[geste][0]) - 0.42: combat.signal_(self)
+			if geste != "e_souffle" and t >= float(FRAPPES[geste][0]) - cue and t_av < float(FRAPPES[geste][0]) - cue: combat.signal_(self)
 			var c: Array = FRAPPES[geste]; tourne = 6.0 if t < fige else 0.0; if t > fige + 0.06 and t < float(c[0]) and geste != "e_souffle": va = _elan(dist)
 			if not fait and t >= float(c[0]):
 				fait = true; montre += 1
 				if geste == "e_souffle": combat.souffle_(self)
 				else: combat.choc_ennemi(self, geste)
 				if _atteint(v, float(c[2])): combat.blesser(self)
-			if (colere or genre == 3) and not suite and geste != "e_souffle" and t > float(c[0]) + 0.42 and dist < 5.0 + 1.5 * (grand - 1.0): suite = true; geste = "e_balaie" if geste == "e_coup" else "e_coup"; t = 0.12; fait = false; ap.play(geste, 0.16); ap.seek(0.12); combat.jeu.so.jouer("arme", 0.8, 1.1)
-			elif t > float(c[1]): combat.rendre(self); etat = "guette"; t = 0.0; repos = randf_range(1.4, 2.6); ap.play("e_garde", 0.3)
+			if not resurgit and (colere or genre == 3 or maitre and not combat.jeu.opt["doux"]) and (not suite or maitre and colere and suite_n < 2 and not combat.jeu.opt["doux"]) and geste != "e_souffle" and t > float(c[0]) + 0.42 and dist < 5.0 + 1.5 * (grand - 1.0): suite_n = suite_n + 1 if suite else 1; suite = true; geste = "e_balaie" if geste == "e_coup" else "e_coup"; t = 0.12; fait = false; ap.play(geste, 0.16); ap.seek(0.12); combat.jeu.so.jouer("arme", 0.8, 1.1)
+			elif resurgit and fait and t > float(c[0]) + 0.40 and _enchaine(dist): pass
+			elif t > float(c[1]): combat.rendre(self); etat = "guette"; t = 0.0; repos = randf_range(1.4, 2.6) * (1.0 if not maitre or combat.jeu.opt["doux"] else (0.25 if colere else 0.45)); ap.play("e_garde", 0.3)
 		"vient":                                                           # il approche de celui qui s'est assis, l'arme prête
 			va = dir * 2.7; if dist < 3.0: douter(); combat.jeu.so.jouer("arme", 0.8, 0.85)
 		"doute":                                                           # l'arme levée, il tremble : frappera-t-il ? Puis elle redescend
@@ -148,7 +157,7 @@ func avancer(dt: float) -> void:
 		"lien":
 			tourne = 0.0; cap = lerp_angle(cap, atan2(-li_v.x, -li_v.z), 1.0 - exp(-30.0 * dt)); if t > 0.75: briser(li_v)
 		"brise":
-			tourne = 0.0; if t > (longue if longue > 0.0 else 2.2 if maitre else 2.8): etat = "guette"; t = 0.0; repos = 0.6; ap.play("e_garde", 0.3)
+			tourne = 0.0; if t > (longue if longue > 0.0 else 2.2 if maitre else brise_d): etat = "guette"; t = 0.0; repos = 0.6; ap.play("e_garde", 0.3)
 		"veille": tourne = 0.0
 		"tempete":
 			tourne = 0.0; if t > 4.0: etat = "guette"; t = 0.0; repos = 0.5; combat.rendre(self); ap.play("e_garde", 0.3)
@@ -176,7 +185,7 @@ func avancer(dt: float) -> void:
 		for a in [0.8, -0.8, 1.5, -1.5]: var w := va.rotated(Vector3.UP, a * sens); if not _mur(w): libre = w; break
 		va = libre
 	loin_t = loin_t + dt if etat in ["guette", "va"] and (dist > 7.0 or absf(h.y - global_position.y) > 1.6) else 0.0
-	if loin_t > 2.2: loin_t = 0.0; if not maitre and grand < 1.5: combat.rapprocher(self); return
+	if loin_t > 2.2: loin_t = 0.0; if not maitre and (grand < 1.5 or resurgit): combat.rapprocher(self); return
 	var p := global_position + va * dt; if etat == "lien": p = global_position.lerp(li_p, 1.0 - exp(-38.0 * dt))
 	if maitre: var c := mo.sommet; var q := Vector2(p.x - c.x, p.z - c.z); q = q.normalized() * clampf(q.length(), 4.0, 5.8) if q.length() > 0.1 else Vector2(0, 4.0); p.x = c.x + q.x; p.z = c.z + q.y      # il reste sur l'anneau de pierre, jamais sous la vasque
 	var s := j._rayon(p + Vector3.UP * 1.3, p + Vector3.DOWN * 2.2, 1); if s and (s.position as Vector3).y > Monde.MER - 0.2: y = lerpf(y, s.position.y, 1.0 - exp(-10.0 * dt)); global_position = Vector3(p.x, y, p.z)
@@ -217,6 +226,11 @@ func _casse(n: int) -> void:
 	if n < 4: return
 	if tombe == null: tombe = MeshInstance3D.new(); tombe.mesh = masque.mesh; tombe.material_override = mo.shader("masque_premier", {"mort": 1.0, "eclat": 0.0, "eclat_seul": 1.0}); tombe.cast_shadow = 0; tombe.top_level = true; add_child(tombe)
 	tombe.global_transform = masque.global_transform; tombe.visible = true; tombe_t = 0.0; tombe_v = Vector3(sin(cap), 0, cos(cap)) * 1.5 + Vector3(cos(cap), 0, -sin(cap)) * 0.9 + Vector3.UP * 1.6
+var cue := 0.42; var resurgit := false; var brise_d := 2.8      # l'éclat qui prévient ; un gardien choisit le sien
+func _depart() -> float: return 3.1 + 1.7 * (grand - 1.0)
+func _enchaine(_dist: float) -> bool: return false
+func degats() -> float: return 1.0 if not maitre else (2.0 if colere else 1.5)
+func _plie(_n: int, _f: float, _d: Vector3) -> bool: return false
 var tors := 0.0; var fige := 0.46                                                          # à partir de là, il ne corrige plus son coup
 func _elan(dist: float) -> Vector3: return Vector3(sin(cap), 0, cos(cap)) * minf(9.0, maxf(0.0, dist - 1.5 * grand) / 0.12)
 func _atteint(v: Vector3, demi: float) -> bool: return v.length() < 2.75 + 1.9 * (grand - 1.0) and absf(wrapf(atan2(v.x, v.z) - cap, -PI, PI)) < demi and absf(j.global_position.y - global_position.y) < 1.3

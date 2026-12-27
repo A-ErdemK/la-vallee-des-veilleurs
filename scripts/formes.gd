@@ -66,7 +66,7 @@ func _tracer(de: Vector3, dir: Vector3, l: float) -> PackedVector3Array:   # le 
 		r.append(s); p = s; fait += 0.4
 	return r
 # ---- Choisir
-func gagner(x: float) -> void: var av := floorf(souffle); souffle = minf(PLEIN, souffle + x); if floorf(souffle) > av: jeu.so.jouer("luciole", 0.45, 0.9 + 0.2 * souffle, 0.0)
+func gagner(x: float) -> void: var av := floorf(souffle); souffle = minf(PLEIN, souffle + x * (1.4 if jeu.sac.porte(7) else 1.0)); if floorf(souffle) > av: jeu.so.jouer("luciole", 0.45, 0.9 + 0.2 * souffle, 0.0)
 func nb() -> int: return 5 if jeu.fini else jeu._nb()
 func _physics_process(dt: float) -> void:
 	if j == null: return
@@ -119,7 +119,7 @@ func _finir(propre: bool) -> void:
 # ---- Trancher
 func _toucher(e: Eteint, k: int, v: Vector3, etoiles := 1) -> void:
 	if not e.vivant(): return
-	e.gel = 0.0; e.toucher(k, v); combat._heurt(e.milieu(), 3.0, randf() * TAU); combat._gerbe(e.milieu(), v)
+	e.gel = 0.0; e.toucher(k, v); combat._heurt(e.milieu(), 2.3, randf() * TAU); combat._gerbe(e.milieu(), v); combat.gic.jaillir(e.milieu(), v + v.cross(Vector3.UP) * randf_range(-0.6, 0.6), 1.5)
 	for i in etoiles: _coupe(e.milieu() + Vector3(0, randf_range(-0.2, 0.25), 0), randf_range(3.8, 5.0), (0.35 + i * PI / etoiles) * (1.0 if randf() < 0.5 else -1.0), 0.035 * i)
 func _coupe(p: Vector3, e: float, a: float, delai := 0.0) -> void:
 	var x := coupes[ic]; ic = (ic + 1) % coupes.size(); x.global_position = p; x.scale = Vector3.ONE * e; var ma: ShaderMaterial = x.material_override; ma.set_shader_parameter("incl", a); ma.set_shader_parameter("age", 0.0); var w := x.create_tween(); w.tween_interval(delai + 0.001); w.tween_callback(func() -> void: x.visible = true); w.tween_method(func(y: float) -> void: ma.set_shader_parameter("age", y), 0.0, 1.0, 0.34); w.tween_callback(func() -> void: x.visible = false)
@@ -128,9 +128,9 @@ func _choc(p: Vector3, fort: float, sens := Vector2(0, -9)) -> void:            
 func _figer(r: float, s: float) -> void: for e in combat.tous: if e.vivant() and e.global_position.distance_to(j.global_position) < r: e.gel = maxf(e.gel, s)
 func _regarder(p: Vector3, dir: Vector3) -> void:                         # coupe : le veilleur de face, au premier plan, ceux qu'il vient de traverser derrière lui
 	if not jeu.opt.get("eclats", true) or vises.is_empty(): return
-	var cote := dir.cross(Vector3.UP)
-	for x: Array in [[1.25, 2.9], [-1.25, 2.9], [0.8, 2.4], [-0.8, 2.4]]:
-		var q := p + dir * float(x[1]) + cote * float(x[0]); q.y = maxf(p.y + 0.62, m.sous(q + Vector3.UP * 2.0) + 0.35); if j._rayon(p + Vector3.UP * 1.1, q + (q - p).normalized() * 0.3, 3): continue
+	var cote := dir.cross(Vector3.UP); combat.fau[combat.fau_i] = Vector4(p.x, p.z, atan2(dir.x, dir.z), 0.0); combat.fau_i = 1 - combat.fau_i      # la course a couché l'herbe devant lui
+	for x: Array in [[-1.25, 2.9], [1.25, 2.9], [-0.8, 2.4], [0.8, 2.4]]:
+		var q := p + dir * float(x[1]) + cote * float(x[0]); q.y = maxf(p.y + 0.95, m.sous(q + Vector3.UP * 2.0) + 0.75); if j._rayon(p + Vector3.UP * 1.1, q + (q - p).normalized() * 0.3, 3): continue
 		oeil.look_at_from_position(q, p + Vector3.UP * 1.12 - dir * 1.6 + cote * float(x[0]) * -0.30); oeil.fov = 52.0; oeil.current = true; retour = -1.0; j.lacet = atan2(dir.x, dir.z); j.souris_t = 0.0; return
 func _eclat() -> void:
 	if pas == 0 and t > 0.26 and Input.is_action_pressed("forme") and nb() >= 2: n = 2; t = 0.0; pas = 0; sil_but = 0.0; _jouer("crue", 0.08); jeu.ui.forme(RANGS[2], NOMS[2]); return
@@ -141,13 +141,28 @@ func _eclat() -> void:
 		tire = 1.0; tire_but = 1.0; jeu.so.jouer("tranche", 1.1); _deplacer(f); j.coup = 1.0
 		var li := PackedVector3Array(); for p in chemin: li.append(p + Vector3.UP * 1.12)
 		if li.size() > 2: TraitFeu.peindre(self, m, li, Vector3.INF, j.cam.global_position, 0.17, 0.03, 0.90, 0.10, 0.5)
-		_regarder(f, d); arc((o if oeil.current else f) + Vector3.UP * 1.15, Basis(Vector3.UP, atan2(d.x, d.z)) * Basis(Vector3.BACK, 0.16), 1.7, -2.0, 1.15, 1.5, 0.04, 0.16, 0.4)
-	elif pas == 2 and t > 1.24: pas = 3; tire_but = 0.0
-	elif pas == 3 and t >= 1.42:                                          # le bois claque : tout s'ouvre
-		pas = 4; tire = 0.0; sil_but = 0.0; jeu.so.jouer("clac", 1.0); encre_t = 0.38; _sillon(chemin.slice(0, maxi(4, chemin.size() - 4)), 3.5)
+		_de_cote(f); _traversee()
+		if not oeil.current: arc(f + Vector3.UP * 1.15, Basis(Vector3.UP, atan2(d.x, d.z)) * Basis(Vector3.BACK, 0.16), 1.7, -2.0, 1.15, 1.5, 0.04, 0.16, 0.4)
+	elif pas == 2 and t > 0.84: pas = 3; _regarder(chemin[chemin.size() - 1], d)      # on passe devant lui : la lame rentre, eux tiennent encore debout
+	elif pas == 3 and t > 1.24: pas = 4; tire_but = 0.0
+	elif pas == 4 and t >= 1.42:                                          # le bois claque : tout s'ouvre
+		pas = 5; tire = 0.0; sil_but = 0.0; jeu.so.jouer("clac", 1.0); encre_t = 0.38; _sillon(chemin.slice(0, maxi(4, chemin.size() - 4)), 1.5)
 		if vises.is_empty(): jeu.so.jouer("rallume", 0.35, 0.8); j.secousse = maxf(j.secousse, 0.3)
 		else: jeu.so.jouer("coupes", 1.2); jeu.so.jouer("frappe_sol", 1.1, 0.85); _choc(vises[0].milieu(), 1.2, Vector2(10, -1))
-		for e in vises: _toucher(e, 8, d, 2); _buisson(e.global_position)
+		for i in vises.size(): _ouvrir_un(vises[i], i)
+func _ouvrir_un(e: Eteint, i: int) -> void:                               # une grande balafre par ennemi, l'une après l'autre : tac, tac, tac
+	if i > 0: await get_tree().create_timer(0.075 * i, false, false, true).timeout
+	if not is_instance_valid(e): return
+	var p := e.milieu(); _toucher(e, 8, d, 1); balafre(p, [0.52, -0.34, 0.16, -0.62, 0.38][i % 5], 3.4, 0.62, 0.10)
+func _de_cote(f: Vector3) -> void:                                        # vu de côté, d'assez loin : on voit la lame passer au travers d'eux
+	if not jeu.opt.get("eclats", true) or vises.is_empty(): return
+	var c := (o + f) * 0.5; var co := d.cross(Vector3.UP); if co.dot(j.cam.global_position - c) < 0.0: co = -co
+	var q := _libre(c, [(co - d * 0.35).normalized(), (-co - d * 0.35).normalized(), co, -co], clampf(o.distance_to(f) * 0.86, 5.0, 7.4), 1.25); if q != Vector3.INF: _oeil(q, c + Vector3.UP * 1.25 + d * 0.5, 47.0, -0.55)
+func _traversee() -> void:                                                # la traînée de la lame : une nappe de feu couchée dans le vent de la course
+	if chemin.size() < 4: return
+	var a := PackedVector3Array(); var h := PackedVector3Array(); var b := PackedVector3Array(); var nb := chemin.size()
+	for i in nb: var u := i / float(nb - 1); a.append(chemin[i] + Vector3.UP * (1.12 + 0.10 * sin(u * PI))); h.append((Vector3.UP * (0.55 + 0.45 * u) - d * 0.75).normalized()); b.append((Vector3.DOWN * 0.8 - d * 0.75).normalized())
+	panache(a, h, 1.45, 0.06, 0.14, 0.42, 1.8); panache(a, b, 0.42, 0.06, 0.08, 0.34, 1.8)
 var cible: Eteint; var rondes := 0; var fente_t := 9.0; var fente_a := 0.3; var fente_p := Vector3.ZERO
 func _derniere() -> void:                                                 # il traverse, souffle sa lanterne ; le noir ; il la rallume, et l'image elle-même est tranchée
 	var cadre: bool = jeu.opt.get("eclats", true)
@@ -166,10 +181,13 @@ func _derniere() -> void:                                                 # il t
 		jeu.so.jouer("clac", 1.2, 0.9); jeu.so.jouer("coupes", 1.3, 0.85); jeu.so.jouer("frappe_sol", 1.2, 0.75); jeu.so.jouer("allume", 0.6, 1.3, 0.0); _sillon(chemin.slice(0, maxi(4, chemin.size() - 5)), 1.3); _choc(p, 1.5, Vector2(12, -2)); _toucher(cible, 13, d, 2); _entaille(p)
 	elif pas == 4 and t > 1.98: pas = 5; if oeil.current: retour = 0.0
 func _entaille(p: Vector3) -> void:                                       # la flamme jaillit dans le sens de la coupe, des deux côtés du corps
-	var b := get_viewport().get_camera_3d().global_basis; var u := b.x * cos(fente_a) - b.y * sin(fente_a); var h := (b.y * cos(fente_a) + b.x * sin(fente_a)).normalized()
-	for s: float in [1.0, -1.0]:
-		var q := PackedVector3Array(); var g := PackedVector3Array(); for i in 13: var k := i / 12.0; q.append(p + u * s * (0.15 + 4.2 * k) + h * s * 0.10 * k - b.z * 0.2 * s); g.append((h * s + u * s * 0.9).normalized())
-		panache(q, g, 1.5 if s > 0.0 else 1.05, 0.05, 0.22, 0.55, 1.2)
+	balafre(p, fente_a, 3.6, 0.70, 0.14)
+func balafre(p: Vector3, a: float, long: float, haut: float, tenue := 0.22) -> void:      # une longue coupe de feu en travers de l'image, inclinée de a
+	var b := get_viewport().get_camera_3d().global_basis; var u := b.x * cos(a) - b.y * sin(a); var h := (b.y * cos(a) + b.x * sin(a)).normalized()
+	var q := PackedVector3Array(); for i in 29: var k := i / 28.0 * 2.0 - 1.0; q.append(p + u * long * k + h * long * 0.16 * (1.0 - k * k) + b.z * 0.35)
+	TraitFeu.peindre(self, m, q, p - h * long * 2.0, get_viewport().get_camera_3d().global_position, haut * 1.5, 0.05, tenue, 0.34, 0.35)
+	q = PackedVector3Array(); var g := PackedVector3Array(); for i in 13: var k := i / 12.0 * 2.0 - 1.0; q.append(p + u * long * 0.72 * k + h * long * 0.115 * (1.0 - k * k) + b.z * 0.3); g.append((h * 0.35 + u * 0.9 + Vector3.UP * 0.5).normalized())
+	panache(q, g, haut, 0.05, tenue, 0.45, 1.4)
 func _colonne(p: Vector3, taille: float, tenue: float) -> void:           # la grande langue de feu qui monte au ciel
 	var vc := get_viewport().get_camera_3d().global_position; colonne.global_transform = Transform3D(Basis(Vector3.UP, atan2(vc.x - p.x, vc.z - p.z)).scaled(Vector3.ONE * taille), p + Vector3.UP * (11.0 * taille - 0.6)); colonne.visible = true; if wc: wc.kill()
 	var mc: ShaderMaterial = colonne.material_override; mc.set_shader_parameter("graine", randf() * 30.0); mc.set_shader_parameter("queue", 0.0); wc = colonne.create_tween(); wc.tween_method(func(x: float) -> void: mc.set_shader_parameter("tete", x), 0.15, 1.12, 0.20).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC); wc.tween_interval(tenue); wc.tween_method(func(x: float) -> void: mc.set_shader_parameter("queue", x), 0.01, 1.4, 0.72 * minf(1.0, 0.3 + taille)).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD); wc.tween_callback(func() -> void: colonne.visible = false)

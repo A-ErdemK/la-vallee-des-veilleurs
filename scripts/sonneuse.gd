@@ -3,7 +3,7 @@ class_name Sonneuse extends Eteint
 const PERIODE := 0.86                                                    # le temps d'un coup de glas à l'autre : on le saute comme on marche
 var robe: MeshInstance3D; var bronze: ShaderMaterial; var petites: Array[Node3D] = []; var ondes: Array[MeshInstance3D] = []; var ages: Array[float] = [9.0, 9.0, 9.0]; var vues: Array[bool] = [true, true, true]; var io := 0; var coups := 0; var prochain := 0.0; var leve_ := false; var fil := 0; var fele := 0.0; var fele_but := 0.0; var chant := 0.0; var venue := false; var bal := 0.0; var tic := false; var juste := 0; var cible := Vector3.INF; var portee := 4.0; const ZONE := 1.45
 func preparer(c: Node, i: int) -> void:
-	grand = 2.3; lent = 0.80; pvm = 26.0; pv = pvm; super(c, i); scale = Vector3.ONE * grand
+	grand = 2.3; lent = 0.80; pvm = 52.0; pv = pvm; super(c, i); scale = Vector3.ONE * grand
 	bronze = mo.shader("bronze"); var b2 := mo.shader("bronze", {"frise": 0.0, "graine": 4.0}); var fer := mo.shader("bronze", {"frise": 0.0, "graine": 9.0}); autres = [bronze, b2, fer]
 	for n in ["Head", "pelvis", "neck_01"]:                                # ni chapeau de paille ni robe de laine : elle est vêtue de sa cloche
 		for at in sq.get_children(): if at is BoneAttachment3D and at.bone_name == n: for p in at.get_children(): if p != masque and (n != "neck_01" or p.get_index() == 1): p.visible = false

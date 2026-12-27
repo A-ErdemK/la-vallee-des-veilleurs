@@ -47,8 +47,8 @@ vec2 brule(vec2 p) {
 	if (brulure.w > 14.0) return vec2(0.0);
 	vec2 v = p - brulure.xy; float d = length(v); if (d > 8.0) return vec2(0.0);
 	float n = vnv(p * 5.0), br = pow(abs(cos((atan(v.x, v.y) - brulure.z) * 2.5)), 3.0), r = min(1.7 + 4.6 * br, brulure.w * 34.0) + (n - 0.5) * 1.5, k = smoothstep(r + 0.35, r - 0.35, d);
-	float froid = smoothstep(0.3, 5.0, brulure.w + (n - 0.5) * 2.2), bord = smoothstep(0.42, 0.05, abs(d - r + 0.10)), fente = smoothstep(0.055, 0.012, abs(vnv(p * 9.0 + 7.0) - 0.5)) * smoothstep(5.5, 1.0, d), vif = exp(-brulure.w * 3.2);
-	return vec2(k * smoothstep(14.0, 8.0, brulure.w), k * clamp(max(bord, fente) + vif * 0.7, 0.0, 1.0) * (1.0 - froid));
+	float froid = smoothstep(0.3, 5.0, brulure.w + (n - 0.5) * 2.2), bord = smoothstep(0.42, 0.05, abs(d - r + 0.10)), fente = smoothstep(0.055, 0.012, abs(vnv(p * 9.0 + 7.0) - 0.5)) * smoothstep(4.2, 0.6, d), vif = exp(-brulure.w * 3.2);
+	return vec2(k * smoothstep(14.0, 8.0, brulure.w), k * clamp(max(bord * 0.50, fente * 0.75) + vif * 0.35, 0.0, 1.0) * (1.0 - froid));
 }
 // le passage de la hampe : l'herbe fauchée en arc, la coupe encore rouge, puis la vallée repousse. x : coupé, y : braise
 global uniform vec4 fauche0; global uniform vec4 fauche1;                  // x, z, angle, âge en secondes
