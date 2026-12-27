@@ -6,6 +6,8 @@ var petales := Petales.new(); var etat := "titre"; var haut_t := 0.0; var heure 
 const NIVEAUX := [["automatique", 0.0], ["maximale", 1.0], ["équilibrée", 0.8], ["légère", 0.65]]
 
 func _ready() -> void:
+	OS.set_use_file_access_save_and_swap(true)                              # la partie s'écrit à côté puis remplace l'ancienne : une coupure n'efface rien
+	Input.joy_connection_changed.connect(func(_n: int, la: bool) -> void: if not la and Touches.manette and etat == "jeu" and not test: _pauser(true))
 	process_mode = Node.PROCESS_MODE_ALWAYS; test = "--test" in OS.get_cmdline_user_args(); get_tree().auto_accept_quit = true; Touches.installer(); Sons.bus(); ui.au_matin = not test and _lire(_ou()).get("lanterne", false) == true; ui.en_visite = visite; add_child(ui); ui.action.connect(_action); _lire_options()
 	await get_tree().process_frame; await get_tree().process_frame
 	add_child(m); m.process_mode = Node.PROCESS_MODE_PAUSABLE; await m.batir_doux(ui.charge); j.monde = m; j.process_mode = Node.PROCESS_MODE_PAUSABLE; add_child(j); add_child(so); ui.so = so; j.bruit.connect(_bruit); j.position = Vector3(8, m.hauteur(8, 125) + 0.1, 125); j.dernier_sur = j.position; j.reset_physics_interpolation()
@@ -49,6 +51,7 @@ func _unhandled_input(e: InputEvent) -> void:
 	if etat == "titre" and t_titre > 0.8 and (e.is_action_pressed("saute") or e.is_action_pressed("agir") or e is InputEventMouseButton and e.pressed): _commencer(); get_viewport().set_input_as_handled()
 	elif etat == "titre" and t_titre > 0.8 and not visite and e.is_action_pressed("vent"): get_viewport().set_input_as_handled(); _visiter(true)
 	elif e.is_action_pressed("pause") and etat in ["titre", "reglages"] and t_titre > 0.8: _reglages(etat == "titre"); get_viewport().set_input_as_handled()
+	elif etat == "pause" and e is InputEventJoypadButton and (e as InputEventJoypadButton).button_index == JOY_BUTTON_B and not e.is_pressed(): _pauser(false)
 	elif e.is_action_pressed("pause") and (etat in ["jeu", "pause"] or filme): _pauser(etat != "pause")
 	elif e.is_action_pressed("photo") and etat == "jeu": _photo()
 	elif e.is_action_pressed("vent") and etat == "jeu": _vent()
@@ -187,8 +190,8 @@ func _pose(d: float) -> void: await get_tree().create_timer(d, false).timeout
 func _impact(ou: Vector3) -> void:                                      # deux images d'encre au moment du choc, une seule fois : jamais de clignotement
 	if not opt.get("eclats", true): return
 	var c := CanvasLayer.new(); c.layer = 0; add_child(c); var r := ColorRect.new(); r.set_anchors_preset(Control.PRESET_FULL_RECT); r.mouse_filter = Control.MOUSE_FILTER_IGNORE; var e := get_viewport().get_visible_rect().size
-	r.material = m.shader("impact", {"centre": cine.unproject_position(ou) / e, "seuil": lerpf(0.5, 0.2, heure), "graine": randf() * 9.0}); c.add_child(r); await _pose(0.05)
-	(r.material as ShaderMaterial).set_shader_parameter("inverse", 1.0); await _pose(0.05); c.queue_free()
+	r.material = m.shader("impact", {"centre": cine.unproject_position(ou) / e, "seuil": lerpf(0.5, 0.2, heure), "graine": randf() * 9.0}); c.add_child(r); ui.encrer(2.0); await _pose(0.05)
+	(r.material as ShaderMaterial).set_shader_parameter("inverse", 1.0); ui.encrer(1.0); await _pose(0.05); ui.encrer(0.0); c.queue_free()
 
 func _vue(p: Vector3, av: Vector3, cote: Vector3, d: float, h: float, angles: Array = [35, -35, 60, -60, 15, -15, 85, -85, 115, -115]) -> Vector3:   # choisit l'angle où rien ne cache le feu ni le veilleur
 	var mieux := Vector3.ZERO; var note := 99.0
@@ -357,10 +360,10 @@ func _image(dt: float) -> void:                                          # réso
 	if n_gpu >= 50:
 		var g := t_gpu / n_gpu; t_gpu = 0.0; n_gpu = 0; var e := echelle
 		var pe := minf(1.0, 1080.0 / maxf(1.0, float(get_window().size.y)))      # sur un très grand écran, la même finesse demande une part plus petite
-		if g > 12.0: e = minf(echelle, maxf((0.6 if g < 13.5 else 0.5) * pe, echelle - (0.15 if g > 16.0 else 0.05)))
-		elif g < 9.0: e = minf(1.0, echelle + 0.05)
-		if echelle <= 0.51 * pe and g > 13.0: peine += 1
-		elif g < 7.5: peine -= 1
+		if g > 13.2: e = minf(echelle, maxf((0.6 if g < 14.2 else 0.5) * pe, echelle - (0.15 if g > 16.0 else 0.05)))
+		elif g < 10.8: e = minf(1.0, echelle + 0.05)
+		if echelle <= 0.51 * pe and g > 14.2: peine += 1
+		elif g < 7.5 or (echelle >= 0.9 * pe and g < 12.0): peine -= 1
 		else: peine = 0
 		if peine >= 3 and allege < 2: _alleger(allege + 1)
 		elif peine <= -12 and allege > 0: _alleger(allege - 1)
@@ -407,8 +410,13 @@ func _action(a: String) -> void:
 	_ecrire("user://options.json", opt)
 func _appliquer() -> void:
 	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Musique"), linear_to_db(maxf(0.001, float(opt["musique"]) * 0.9))); so.fort_effets = linear_to_db(maxf(0.001, float(opt["effets"]))); AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Voix"), linear_to_db(maxf(0.001, float(opt["voix"])))); j.sensi = lerpf(0.0006, 0.0050, float(opt["souris"])); j.secoue = float(opt["secousse"]); j.sensations = float(opt["vitesse"]); vol.force = float(opt["vitesse"]); Touches.force = minf(1.0, float(opt["secousse"])); j.sens_y = -1.0 if opt["inverse"] else 1.0; ui.regl["inverse"].text = "Oui" if opt["inverse"] else "Non"; j.combats = bool(opt["combats"]); ui.regl["combats"].text = "Aucun" if not opt["combats"] else ("Doux" if opt["doux"] else "Normaux"); ui.regl["eclats"].text = "Oui" if opt["eclats"] else "Non"
-	if not test: DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN if opt["ecran"] else DisplayServer.WINDOW_MODE_WINDOWED)
+	if not test: _fenetre(DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN if opt["ecran"] else DisplayServer.WINDOW_MODE_WINDOWED)
 	ui.regl["ecran"].text = "Oui" if opt["ecran"] else "Non"
+func _fenetre(mode: DisplayServer.WindowMode) -> void:                    # une fenêtre aussi grande que l'écran ressemble au plein écran : elle prend les quatre cinquièmes
+	if mode == DisplayServer.window_get_mode() and mode != DisplayServer.WINDOW_MODE_WINDOWED: return
+	var deja := mode == DisplayServer.window_get_mode(); DisplayServer.window_set_mode(mode); if mode != DisplayServer.WINDOW_MODE_WINDOWED: return
+	var u := DisplayServer.screen_get_usable_rect(DisplayServer.window_get_current_screen()); var t := DisplayServer.window_get_size(); if deja and t.x < u.size.x and t.y < u.size.y: return
+	t = Vector2i(roundi(u.size.y * 0.8 * 16.0 / 9.0), roundi(u.size.y * 0.8)); DisplayServer.window_set_size(t); DisplayServer.window_set_position(u.position + (u.size - t) / 2)
 func _ecrire(ch: String, d: Dictionary) -> void: var f := FileAccess.open(ch, FileAccess.WRITE); if f: f.store_string(JSON.stringify(d))
 func _lire(ch: String) -> Dictionary:
 	if not FileAccess.file_exists(ch): return {}

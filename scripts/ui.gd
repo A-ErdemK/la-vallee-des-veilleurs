@@ -81,13 +81,31 @@ func dire(t: String, d := 5.0) -> void:                                # une phr
 	if so: d = maxf(d, so.parler(t) + 0.3)
 	fondu(phrase, 1.0, 1.0); _dit += 1; var moi := _dit; await get_tree().create_timer(d, false).timeout; if moi == _dit: fondu(phrase, 0.0, 1.2)
 var _bandeau: Control; var _dit := 0; var _cons := 0
-func forme(rang: String, nom_: String, titre_ := "") -> void:              # le nom d'une forme, posé d'un coup de pinceau
+func forme(rang: String, nom_: String, titre_ := "") -> void:              # le nom d'une forme : une étincelle passe, les lettres s'allument, puis partent en braises. Aucun fond.
 	if _bandeau and is_instance_valid(_bandeau): _bandeau.queue_free()
-	var c := Control.new(); _bandeau = c; racine.add_child(c); c.mouse_filter = Control.MOUSE_FILTER_IGNORE; c.set_anchors_preset(Control.PRESET_BOTTOM_LEFT); c.offset_left = 60; c.offset_top = -330 if phrase.modulate.a < 0.1 else -500; c.size = Vector2(760, 190); c.rotation = -0.055
-	var f := ColorRect.new(); f.size = Vector2(760, 170); f.mouse_filter = Control.MOUSE_FILTER_IGNORE; var ma := ShaderMaterial.new(); ma.shader = load("res://shaders/nom.gdshader"); f.material = ma; c.add_child(f)
-	var a := _label(titre_ if titre_ != "" else rang, texte_f, 30, ORANGE, false); a.position = Vector2(64, 14); c.add_child(a); var b := _label(nom_, titre_f, 82, CREME, false); b.position = Vector2(60, 42); c.add_child(b); a.modulate.a = 0.0; b.modulate.a = 0.0
-	var t := c.create_tween().set_parallel(); t.tween_method(func(x: float) -> void: ma.set_shader_parameter("pose", x), 0.0, 1.0, 0.16).set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT); t.tween_property(b, "modulate:a", 1.0, 0.06).set_delay(0.05); t.tween_property(b, "position:x", 60.0, 0.5).from(30.0).set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT); t.tween_property(a, "modulate:a", 1.0, 0.10).set_delay(0.12)
-	var d := 1.35 if titre_ == "" else 3.6; t.tween_method(func(x: float) -> void: ma.set_shader_parameter("parti", x), 0.0, 1.0, 0.30).set_delay(d); t.tween_property(a, "modulate:a", 0.0, 0.16).set_delay(d); t.tween_property(b, "modulate:a", 0.0, 0.20).set_delay(d + 0.05); t.chain().tween_callback(c.queue_free)
+	var don := titre_ != ""; var corps := 90 if don else 84; var police := FontVariation.new(); police.base_font = titre_f; police.spacing_glyph = 9 if don else 5
+	var mot := nom_.to_upper(); var la := police.get_string_size(mot, HORIZONTAL_ALIGNMENT_LEFT, -1, corps).x; var ha := corps * 1.3
+	var c := Control.new(); _bandeau = c; racine.add_child(c); c.mouse_filter = Control.MOUSE_FILTER_IGNORE; c.set_anchors_preset(Control.PRESET_BOTTOM_LEFT); c.offset_left = 90; c.offset_top = (-500 if don else -400) if phrase.modulate.a < 0.1 else (-640 if don else -560); c.size = Vector2(la, ha + 90.0); c.rotation = 0.0 if don else -0.04
+	var om := TextureRect.new(); var gd := Gradient.new(); gd.set_color(0, Color(0.06, 0.03, 0.09, 0.30)); gd.set_color(1, Color(0.06, 0.03, 0.09, 0.0)); gd.add_point(0.5, Color(0.06, 0.03, 0.09, 0.12)); var g2 := GradientTexture2D.new(); g2.gradient = gd; g2.fill = GradientTexture2D.FILL_RADIAL; g2.fill_from = Vector2(0.5, 0.5); g2.fill_to = Vector2(1.0, 0.5); g2.width = 128; g2.height = 128
+	om.texture = g2; om.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; om.stretch_mode = TextureRect.STRETCH_SCALE; om.mouse_filter = Control.MOUSE_FILTER_IGNORE; om.position = Vector2(-la * 0.25, -110); om.size = Vector2(la * 1.5, ha + 270.0); om.modulate.a = 0.0; c.add_child(om)      # une pénombre sans bord : on la sent, on ne la voit pas
+	var a := _label(titre_ if don else rang, texte_f, 46 if don else 38, Color("ffdca8")); a.position = Vector2(4, 0); a.modulate.a = 0.0; c.add_child(a)
+	var b := _label(mot, police, corps, CREME); b.position = Vector2(0, 44); c.add_child(b)
+	var mb := ShaderMaterial.new(); mb.shader = load("res://shaders/nom_feu.gdshader"); mb.set_shader_parameter("large", la); mb.set_shader_parameter("haut", ha); b.material = mb
+	var f := ColorRect.new(); f.size = Vector2(la * 1.12, 60); f.position = Vector2(-10, 44.0 + ha - 30.0); f.mouse_filter = Control.MOUSE_FILTER_IGNORE; var mf := ShaderMaterial.new(); mf.shader = load("res://shaders/fil_feu.gdshader"); f.material = mf; c.add_child(f)
+	var e := CPUParticles2D.new(); e.amount = 110 if don else 60; e.lifetime = 0.9; e.local_coords = false; e.direction = Vector2(-0.3, -1); e.spread = 50.0; e.gravity = Vector2(30, -70); e.initial_velocity_min = 25.0; e.initial_velocity_max = 130.0; e.texture = _rond(8, Color.WHITE); e.scale_amount_min = 0.15; e.scale_amount_max = 0.5; e.color = Color("ffb050")
+	var ec := Curve.new(); ec.add_point(Vector2(0, 1)); ec.add_point(Vector2(1, 0)); e.scale_amount_curve = ec; e.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE; e.emission_rect_extents = Vector2(3, 6); e.position = Vector2(0, 44.0 + ha); c.add_child(e)
+	var va := func(x: float) -> void: mb.set_shader_parameter("pose", x); mf.set_shader_parameter("pose", x); e.position.x = la * minf(x, 1.0)
+	var vd := func(x: float) -> void: mb.set_shader_parameter("parti", x); mf.set_shader_parameter("parti", x)
+	var du := 0.75 if don else 0.20; var d := 3.1 if don else 1.25; var ds := 1.0 if don else 0.5
+	var t := c.create_tween().set_parallel(); t.tween_method(va, 0.0, 1.6, du * 1.5).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT); t.tween_property(om, "modulate:a", 1.0, du); t.tween_property(a, "modulate:a", 1.0, 0.3 if don else 0.1).set_delay(du * 0.5); t.tween_callback(func() -> void: e.emitting = false).set_delay(du)
+	t.tween_callback(func() -> void: e.position = Vector2(la * 0.5, 44.0 + ha * 0.6); e.emission_rect_extents = Vector2(la * 0.5, ha * 0.25); e.emitting = true).set_delay(d); t.tween_method(vd, 0.0, 1.0, ds).set_delay(d); t.tween_property(a, "modulate:a", 0.0, ds * 0.6).set_delay(d); t.tween_property(om, "modulate:a", 0.0, ds).set_delay(d); t.tween_callback(func() -> void: e.emitting = false).set_delay(d + ds * 0.8)
+	t.chain().tween_interval(0.9); t.chain().tween_callback(c.queue_free)
+func encrer(k: float) -> void:                                           # pendant l'image d'encre, le nom est dessiné avec elle
+	if _bandeau == null or not is_instance_valid(_bandeau): return
+	for x: CanvasItem in _bandeau.get_children():
+		var ma := x.material as ShaderMaterial
+		if x is Label and ma: ma.set_shader_parameter("encre", k)
+		else: x.visible = k < 0.5
 func surnom(t: String, d: float) -> void:                                 # sous le nom d'un grand adversaire : une ligne nue, qui respire, sans boîte
 	_cons += 1; fondu(conseil, 0.0, 0.15); var l := _label(t, texte_f, 44, CREME); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; racine.add_child(l); l.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE); l.offset_top = -215; l.offset_bottom = -145; l.modulate.a = 0.0; l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var w := l.create_tween(); w.tween_property(l, "modulate:a", 1.0, 0.35).set_delay(0.45); w.tween_property(l, "modulate:a", 0.0, 0.35).set_delay(d); w.tween_callback(l.queue_free)

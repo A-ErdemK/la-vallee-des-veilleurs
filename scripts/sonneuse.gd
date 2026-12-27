@@ -114,7 +114,7 @@ func arriver(p: Vector3) -> void:
 	_paraitre(p, v, true); jeu.so.jouer("glas", 1.4, 1.0, 0.0); jeu.so.jouer("frappe_sol", 1.0, 0.6); jeu._impact(milieu()); combat._ronde(p, 6.0); j.secousse = maxf(j.secousse, 0.8); Touches.vibrer(0.6, 1.0, 0.5); fumee.restart(); fumee.emitting = true
 	if premiere:                                                            # son nom sort du dernier coup de cloche, et elle le coupe en deux
 		var oe := p - v * 6.4 + Vector3.UP * 0.75; oe.y = maxf(oe.y, mo.sous(oe + Vector3.UP * 5.0) + 0.45); if not court: combat.duel.plan(oe, p + Vector3.UP * 2.35, 55.0, 2.75)
-		Enseigne.poser(combat, p + v * 1.7 + Vector3.UP * 2.55, oe, "LA", "SONN", "EUSE", 12.6, 2.7, 2.1); jeu.ui.surnom("Celle qui sonnait les heures", 1.6)
+		Enseigne.poser(combat, p + v * 1.7 + Vector3.UP * 2.95, oe, "LA", "SONN", "EUSE", 12.6, 2.7, 2.1); jeu.ui.surnom("Celle qui sonnait les heures", 1.6)
 	await get_tree().create_timer(2.75 if premiere else 1.2, false).timeout
 	if etat != "arrive": return
 	etat = "guette"; t = 0.0; repos = 0.8; fil = 0; await get_tree().create_timer(1.7, false).timeout
