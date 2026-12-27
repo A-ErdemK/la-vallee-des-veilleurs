@@ -13,13 +13,33 @@ func _label(t: String, f: Font, s: int, c := CREME, ombre := true) -> Label:
 func _plein(c: Control) -> Control: c.set_anchors_preset(Control.PRESET_FULL_RECT); c.mouse_filter = Control.MOUSE_FILTER_IGNORE; return c
 static func _t(k: Key) -> String: return OS.get_keycode_string(DisplayServer.keyboard_get_label_from_physical(k))
 static func nom(a: String) -> String:
+	if a == "sortir" and not Touches.manette: a = "photo"
+	if a != "deplacer" and (Touches.choix_m if Touches.manette else Touches.choix).has(a): return Touches.dire(Touches.code(a, Touches.manette))
 	if Touches.manette: return Touches.bouton(a)
 	if a == "deplacer":
 		var s := ""
-		for k in [KEY_W, KEY_A, KEY_S, KEY_D]: s += OS.get_keycode_string(DisplayServer.keyboard_get_label_from_physical(k))
-		return s
+		for k in ["avance", "gauche", "recule", "droite"]: var n := Touches.dire(Touches.code(k, false)); s += n if n.length() < 2 else " " + n + " "
+		return s.strip_edges()
 	return {"saute": "Espace", "sprint": "Maj", "roule": "Ctrl", "frappe": "Clic gauche", "forme": "Clic droit", "agir": _t(KEY_E), "vent": _t(KEY_F), "photo": _t(KEY_P), "nuit": _t(KEY_E), "jour": _t(KEY_Q), "cache": _t(KEY_H), "flou": _t(KEY_F), "cadre": _t(KEY_C), "teinte": _t(KEY_G), "heros": _t(KEY_J), "penche_g": _t(KEY_Z), "penche_d": _t(KEY_X), "clic": "Clic", "molette": "Molette", "souris": "Souris", "pause": "Échap", "sortir": _t(KEY_P)}.get(a, a)
+var aide_t: Label; const AIDE_T := "Choisis une ligne pour changer sa touche."; const PAS := {"avance": "pour avancer", "gauche": "pour aller à gauche", "recule": "pour reculer", "droite": "pour aller à droite"}
+var attente_t: Array = []; var cap_t: PanelContainer; var pris_t: Array = []
+func demander_touche(a: String, b: Button) -> void:                       # la touche s'efface et attend la prochaine
+	if a == "deplacer" and Touches.manette: aide_t.text = "Le stick gauche sert toujours à marcher."; return
+	attente_t = ["avance", "gauche", "recule", "droite"] if a == "deplacer" else [a]; pris_t.clear(); cap_t = b.get_meta("cle"); _inviter_t()
+func _inviter_t() -> void: (cap_t.get_child(0) as Label).text = "…"; aide_t.text = "Appuie sur la touche %s. %s pour annuler." % [PAS.get(attente_t[0], "voulue"), nom("pause")]; aide_t.label_settings.font_color = ORANGE
+func _fin_t(t := AIDE_T) -> void:
+	attente_t.clear(); aide_t.text = t; aide_t.label_settings.font_color = Color(CREME, 0.55); for n in get_tree().get_nodes_in_group("touche"): _habiller(n)
+func _prendre(e: InputEvent) -> void:
+	if e is InputEventKey and e.physical_keycode == KEY_ESCAPE or e is InputEventJoypadButton and e.button_index == JOY_BUTTON_START: if e.is_pressed(): _fin_t(); return
+	var c := Touches.lire(e); if c == "" or (c.left(1) in ["b", "x"]) != Touches.manette or c in pris_t: return
+	if e is InputEventKey and e.physical_keycode in [KEY_F11, KEY_META]: return
+	Touches.changer(attente_t.pop_front(), c); pris_t.append(c)
+	if attente_t.is_empty(): _fin_t("C'est noté.")
+	else: _inviter_t()
 func _input(e: InputEvent) -> void:                                       # clavier ou manette : toutes les touches affichées suivent aussitôt
+	if not attente_t.is_empty():
+		if not e is InputEventMouseMotion: _prendre(e); get_viewport().set_input_as_handled()
+		return
 	if Touches.regarder(e): for n in get_tree().get_nodes_in_group("touche"): _habiller(n)
 func _habiller(p: PanelContainer) -> void:
 	(p.get_child(0) as Label).text = nom(p.get_meta("a")); (p.get_theme_stylebox("panel") as StyleBoxFlat).set_corner_radius_all(24 if Touches.manette else 8)
@@ -90,8 +110,8 @@ func forme(rang: String, nom_: String, titre_ := "") -> void:              # le 
 	om.texture = g2; om.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; om.stretch_mode = TextureRect.STRETCH_SCALE; om.mouse_filter = Control.MOUSE_FILTER_IGNORE; om.position = Vector2(-la * 0.25, -110); om.size = Vector2(la * 1.5, ha + 270.0); om.modulate.a = 0.0; c.add_child(om)      # une pénombre sans bord : on la sent, on ne la voit pas
 	var a := _label(titre_ if don else rang, texte_f, 46 if don else 38, Color("ffdca8")); a.position = Vector2(4, 0); a.modulate.a = 0.0; c.add_child(a)
 	var b := _label(mot, police, corps, CREME); b.position = Vector2(0, 44); c.add_child(b)
-	var mb := ShaderMaterial.new(); mb.shader = load("res://shaders/nom_feu.gdshader"); mb.set_shader_parameter("large", la); mb.set_shader_parameter("haut", ha); b.material = mb
-	var f := ColorRect.new(); f.size = Vector2(la * 1.12, 60); f.position = Vector2(-10, 44.0 + ha - 30.0); f.mouse_filter = Control.MOUSE_FILTER_IGNORE; var mf := ShaderMaterial.new(); mf.shader = load("res://shaders/fil_feu.gdshader"); f.material = mf; c.add_child(f)
+	var mb := ShaderMaterial.new(); mb.shader = Monde.sh("nom_feu"); mb.set_shader_parameter("large", la); mb.set_shader_parameter("haut", ha); b.material = mb
+	var f := ColorRect.new(); f.size = Vector2(la * 1.12, 60); f.position = Vector2(-10, 44.0 + ha - 30.0); f.mouse_filter = Control.MOUSE_FILTER_IGNORE; var mf := ShaderMaterial.new(); mf.shader = Monde.sh("fil_feu"); f.material = mf; c.add_child(f)
 	var e := CPUParticles2D.new(); e.amount = 110 if don else 60; e.lifetime = 0.9; e.local_coords = false; e.direction = Vector2(-0.3, -1); e.spread = 50.0; e.gravity = Vector2(30, -70); e.initial_velocity_min = 25.0; e.initial_velocity_max = 130.0; e.texture = _rond(8, Color.WHITE); e.scale_amount_min = 0.15; e.scale_amount_max = 0.5; e.color = Color("ffb050")
 	var ec := Curve.new(); ec.add_point(Vector2(0, 1)); ec.add_point(Vector2(1, 0)); e.scale_amount_curve = ec; e.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE; e.emission_rect_extents = Vector2(3, 6); e.position = Vector2(0, 44.0 + ha); c.add_child(e)
 	var va := func(x: float) -> void: mb.set_shader_parameter("pose", x); mf.set_shader_parameter("pose", x); e.position.x = la * minf(x, 1.0)
@@ -156,24 +176,29 @@ var regl := {}; var bilan := VBoxContainer.new(); var veilles := Control.new(); 
 func _pause() -> void:                                                   # à gauche ce qu'on peut faire, à droite où on en est
 	racine.add_child(pause); pause.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); pause.visible = false; var f := TextureRect.new(); var g := Gradient.new(); g.set_color(0, Color(0.055, 0.040, 0.095, 0.93)); g.set_color(1, Color(0.055, 0.040, 0.095, 0.80)); g.add_point(0.5, Color(0.07, 0.05, 0.11, 0.62)); var gt := GradientTexture2D.new(); gt.gradient = g; gt.width = 256; gt.height = 4; f.texture = gt; f.stretch_mode = TextureRect.STRETCH_SCALE; f.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; pause.add_child(f); f.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var v := VBoxContainer.new(); pause.add_child(v); v.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE); v.offset_left = 170; v.offset_right = 900; v.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_theme_constant_override("separation", 4)
-	entete = _label("Pause", titre_f, 92, CREME, false); v.add_child(entete); v.add_child(_espace(16)); regl["reprendre"] = _bouton("Reprendre", "reprendre"); v.add_child(regl["reprendre"]); bphoto = _bouton("Mode photo", "photo"); v.add_child(bphoto); v.add_child(_espace(26))
+	entete = _label("Pause", titre_f, 92, CREME, false); v.add_child(entete); v.add_child(_espace(16)); regl["reprendre"] = _bouton("Reprendre", "reprendre"); v.add_child(regl["reprendre"]); bphoto = _bouton("Mode photo", "photo"); v.add_child(bphoto); v.add_child(_espace(10))
 	for x in [["Musique", "musique", 0.8], ["Bruitages", "effets", 0.8], ["Voix", "voix", 0.9], ["Regard", "souris", 0.5], ["Secousses", "secousse", 1.0], ["Effets de vitesse", "vitesse", 1.0]]: regl[x[1]] = _reglage(x[0], x[1], x[2]); v.add_child(regl[x[1]])
-	for x in [["Regard inversé", "inverse"], ["Image", "qualite"], ["Plein écran", "ecran"], ["Éclairs", "eclats"], ["Combats", "combats"]]: v.add_child(_choix(x[0], x[1]))
-	v.add_child(_espace(26)); recom = _bouton(_refaire(), "recommencer?"); v.add_child(recom); v.add_child(_bouton("Quitter", "quitter"))
+	for x in [["Regard inversé", "inverse"], ["Image", "qualite"], ["Plein écran", "ecran"], ["Éclairs", "eclats"], ["Combats", "combats"], ["Textes", "grand"]]: v.add_child(_choix(x[0], x[1]))
+	v.add_child(_espace(10)); recom = _bouton(_refaire(), "recommencer?"); v.add_child(recom); v.add_child(_bouton("Quitter", "quitter"))
 	for c in recom.pressed.get_connections(): recom.pressed.disconnect(c.callable)
 	recom.pressed.connect(func() -> void:                                # deux appuis : on n'efface pas une partie par accident
 		if sur > 0.0 or en_visite: action.emit("recommencer")
 		else: sur = 4.0; recom.text = "Tout effacer ? Appuie encore")
 	var d := VBoxContainer.new(); pause.add_child(d); d.set_anchors_and_offsets_preset(Control.PRESET_RIGHT_WIDE); d.offset_left = -800; d.offset_right = -150; d.alignment = BoxContainer.ALIGNMENT_CENTER; d.add_theme_constant_override("separation", 10)
 	d.add_child(_label("Ta veille", titre_f, 52, CREME, false)); veilles.custom_minimum_size.y = 84; veilles.draw.connect(func() -> void: for i in 5: _flamme(veilles, Vector2(20 + i * 56.0, 42), 17.0, ORANGE if i < allumes else Color(CREME, 0.5), i < allumes); if i < allumes: _flamme(veilles, Vector2(20 + i * 56.0, 47), 8.0, Color("fff0c0"), true)); d.add_child(veilles); bilan.add_theme_constant_override("separation", 2); d.add_child(bilan); d.add_child(_espace(34)); d.add_child(_label("Commandes", titre_f, 52, CREME, false)); d.add_child(_espace(4))
+	aide_t = _label(AIDE_T, texte_f, 26, Color(CREME, 0.55), false); d.add_child(aide_t)
 	for x in [["deplacer", "marcher"], ["saute", "sauter, maintenir pour planer"], ["sprint", "courir"], ["roule", "rouler, élan en plein vol"], ["frappe", "frapper à la hampe"], ["forme", "lancer une forme de feu"], ["agir", "allumer un feu"], ["vent", "demander son chemin au vent"], ["photo", "photo"]]:
-		var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 20); var z := HBoxContainer.new(); z.custom_minimum_size.x = 176; var to := _cle(x[0]); (to.get_child(0) as Label).label_settings.font_size = 26; z.add_child(to); h.add_child(z); h.add_child(_label(x[1], texte_f, 32, Color(CREME, 0.85), false)); d.add_child(h)
+		var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 20); var z := HBoxContainer.new(); z.custom_minimum_size.x = 176; var to := _cle(x[0]); (to.get_child(0) as Label).label_settings.font_size = 26; z.add_child(to); h.add_child(z)
+		var b := _bouton(x[1], "touche:" + x[0]); b.add_theme_font_override("font", texte_f); b.add_theme_font_size_override("font_size", 32); b.add_theme_color_override("font_color", Color(CREME, 0.85)); h.add_child(b); d.add_child(h); b.set_meta("cle", to)
+	var orig := _bouton("Touches d'origine", "touches"); orig.add_theme_font_override("font", texte_f); orig.add_theme_font_size_override("font_size", 28); d.add_child(_espace(2)); d.add_child(orig)
 	pause.add_child(braise); braise.mouse_filter = Control.MOUSE_FILTER_IGNORE; braise.draw.connect(func() -> void: var s := 13.0 + sin(Time.get_ticks_msec() * 0.011) * 1.2; _flamme(braise, Vector2.ZERO, s, ORANGE, true); _flamme(braise, Vector2(0, 4), s * 0.45, Color("fff0c0"), true))
-var entete: Label; var bphoto: Button
+var entete: Label; var bphoto: Button; var grand := false; var ouverte := false
+func grossir() -> void: get_window().content_scale_factor = 1.25 if grand and not ouverte else 1.0      # « Textes : grands » : tout ce qu'on lit en jouant, le menu garde sa taille
 func ouvrir_pause(o: bool, lignes: Array = [], au_titre := false, vide := false) -> void:
 	if o: entete.text = "Réglages" if au_titre else "Pause"; (regl["reprendre"] as Button).text = "Retour" if au_titre else "Reprendre"; bphoto.visible = not au_titre; recom.visible = not vide
-	for c in [conseil, invite]: c.scale = Vector2.ZERO if o else Vector2.ONE            # rien derrière le menu
-	sur = 0.0; recom.text = _refaire()
+	for c in [conseil, invite, phrase]: c.scale = Vector2.ZERO if o else Vector2.ONE            # rien derrière le menu
+	sur = 0.0; recom.text = _refaire(); if not attente_t.is_empty() or o: _fin_t()
+	ouverte = o; grossir()
 	if not o: fondu(pause, 0.0, 0.15); return
 	for c in bilan.get_children(): bilan.remove_child(c); c.queue_free()
 	for l in lignes: bilan.add_child(_label(l, texte_f, 34, Color(CREME, 0.85), false))

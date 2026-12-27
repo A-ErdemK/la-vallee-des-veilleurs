@@ -34,8 +34,12 @@ func _peindre(m: ShaderMaterial, image: String, e: float, teinte := Color.WHITE)
 	var c := "res://textures/peint_%s.png" % image
 	if ResourceLoader.exists(c): m.set_shader_parameter("peint", load(c)); m.set_shader_parameter("peint_e", e); m.set_shader_parameter("peint_t", teinte)
 
+static var _sh := {}                                                      # gardés en main : un effet qui s'éteint ne fait plus oublier son programme, donc plus d'accroc au coup suivant
+static func sh(nom: String) -> Shader:
+	if not _sh.has(nom): _sh[nom] = load("res://shaders/%s.gdshader" % nom)
+	return _sh[nom]
 func shader(nom: String, p := {}) -> ShaderMaterial:
-	var m := ShaderMaterial.new(); m.shader = load("res://shaders/%s.gdshader" % nom)
+	var m := ShaderMaterial.new(); m.shader = sh(nom)
 	for k in p: m.set_shader_parameter(k, p[k])
 	if nom in ECLAIRES: _eclairer(m)
 	if nom == "toit": hauts.append(m)

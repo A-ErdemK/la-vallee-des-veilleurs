@@ -32,7 +32,7 @@ func _geants() -> void:                                                   # les 
 	var qc := QuadMesh.new(); qc.size = Vector2(8.0, 22.0); colonne.mesh = qc; colonne.material_override = m.shader("colonne"); colonne.cast_shadow = 0; colonne.visible = false; add_child(colonne)
 	nuee.process_material = pm; nuee.draw_pass_1 = q; nuee.material_override = mt; nuee.amount = 170; nuee.lifetime = 2.6; nuee.one_shot = true; nuee.explosiveness = 0.55; nuee.emitting = false; nuee.cast_shadow = 0; nuee.visibility_aabb = AABB(Vector3(-20, -4, -20), Vector3(40, 40, 40)); add_child(nuee)
 func chauffer(p: Vector3) -> Array:                                       # tout montrer une fois derrière le rideau
-	lame.visible = true; lame.global_position = p; ml.set_shader_parameter("tire", 1.0); garde.visible = true; garde.global_position = p; coupes[0].global_position = p; coupes[0].visible = true; vagues[0].global_position = p; vagues[0].visible = true; voile.visible = true; mv.set_shader_parameter("k", 0.01); geants[0].global_position = p + Vector3(0, -1.5, -3.0); geants[0].visible = true; colonne.global_position = p; colonne.visible = true; nuee.global_position = p; nuee.restart(); nuee.emitting = true; return [lame, garde, coupes[0], vagues[0], voile, geants[0], colonne]
+	lame.visible = true; lame.global_position = p; ml.set_shader_parameter("tire", 1.0); garde.visible = true; garde.global_position = p; coupes[0].global_position = p; coupes[0].visible = true; vagues[0].global_position = p; vagues[0].visible = true; voile.visible = true; mv.set_shader_parameter("k", 0.01); geants[0].global_position = p + Vector3(0, -1.5, -3.0); geants[0].visible = true; colonne.global_position = p; colonne.visible = true; nuee.global_position = p; nuee.restart(); nuee.emitting = true; arc(p, Basis.IDENTITY, -1.0, 1.0, 1.0, 1.0); return [lame, garde, coupes[0], vagues[0], voile, geants[0], colonne]
 static func _crete() -> ArrayMesh:                                        # la crête de la Crue : un croissant vu d'en haut, qui se recourbe vers l'avant
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var a := 28; var b := 7
 	for i in a + 1: for k in b + 1: var u := i / float(a); var v := k / float(b); var x := u * 2.0 - 1.0; st.set_uv(Vector2(u, v)); st.add_vertex(Vector3(x * 4.2, v * 4.8 - 0.3, -1.7 * x * x + 0.45 * v * v))
@@ -216,12 +216,12 @@ func _etoile(dt: float) -> void:
 			j.f_vit = d * 9.0 + Vector3.DOWN * 44.0
 			if j.is_on_floor() or Monde.MER - j.global_position.y > 0.2 or t > 4.0:
 				var ok := j.is_on_floor(); if not ok: _finir(true); return
-				_jouer("plantee", 0.0); pas = 3; o = j.global_position; encre_t = 0.55; _colonne(o + (o - j.cam.global_position).slide(Vector3.UP).normalized() * 1.2, 0.62, 0.26); nuee.global_position = o; nuee.restart(); nuee.emitting = true; j.elans = j.elans_max; j.ecrase_v = -2.6; j.vmax = 0.0; jeu.so.jouer("frappe_sol", 1.3); jeu.so.jouer("crue", 0.9, 1.15); combat._ronde(o + Vector3.UP * 0.05, 6.4); combat._gerbe(o + Vector3.UP * 0.3, Vector3.UP); var touche := false
+				_jouer("plantee", 0.0); pas = 3; o = j.global_position; encre_t = 0.55; _colonne(o + (o - j.cam.global_position).slide(Vector3.UP).normalized() * 1.2, 0.62, 0.12); nuee.global_position = o; nuee.restart(); nuee.emitting = true; j.elans = j.elans_max; j.ecrase_v = -2.6; j.vmax = 0.0; jeu.so.jouer("frappe_sol", 1.3); jeu.so.jouer("crue", 0.9, 1.15); combat._ronde(o + Vector3.UP * 0.05, 6.4); combat._gerbe(o + Vector3.UP * 0.3, Vector3.UP); var touche := false
 				var a0 := atan2(-sin(j.lacet), -cos(j.lacet))      # jamais une branche droit vers l'œil
 				for i in 5:
 					var e := Vector3(sin(a0 + i * TAU / 5.0), 0, cos(a0 + i * TAU / 5.0)); var c := _tracer(o, e, 5.6); if c.size() < 4: continue
 					var q := PackedVector3Array(); for x in c: q.append((Vector3.UP * 0.92 + e * 0.38).normalized())
-					panache(c, q, 3.2, 0.12, 0.14, 0.55)
+					panache(c, q, 3.2, 0.10, 0.07, 0.36)
 				for e in combat.tous: if e.vivant() and e.global_position.distance_to(o) < 5.6: _toucher(e, 10, ((e.global_position - o) * Vector3(1, 0, 1)).normalized(), 2); touche = true
 				if touche: jeu.so.jouer("coupes", 0.9)
 				_choc(o + Vector3.UP, 1.1, Vector2(0, -11)); marque = 0.0; lieu_m = Vector3(o.x, o.z, a0); if not touche: j.secousse = 0.9

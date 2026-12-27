@@ -9,7 +9,7 @@ func _init() -> void:
 	for i in 44:
 		var h := fposmod(i * 0.618, 1.0); var g := fposmod(i * 0.377, 1.0)
 		for o in [[0, 0], [0, 1], [1, 1], [0, 0], [1, 1], [1, 0]]: st.set_color(Color(1, h, g)); st.set_uv(Vector2(fposmod(i * 0.7548, 1.0), 0)); st.set_uv2(Vector2(o[0], o[1])); st.add_vertex(Vector3.ZERO)
-	var me := st.commit(); var sh: Shader = load("res://shaders/gerbe.gdshader")
+	var me := st.commit(); var sh: Shader = Monde.sh("gerbe")
 	for i in 3: var x := MeshInstance3D.new(); x.mesh = me; var ma := ShaderMaterial.new(); ma.shader = sh; x.material_override = ma; x.cast_shadow = 0; x.custom_aabb = AABB(Vector3(-3, -1, -3), Vector3(6, 5, 6)); x.visible = false; add_child(x); n.append(x); tw.append(null)
 func jaillir(p: Vector3, f: float) -> void:
 	var x := n[k]; if tw[k]: (tw[k] as Tween).kill()

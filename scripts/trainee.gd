@@ -4,7 +4,7 @@ const N := 16
 var a := PackedVector3Array(); var b := PackedVector3Array(); var f := PackedFloat32Array(); var am := ArrayMesh.new(); var t := 0.0; var avant := Vector3.ZERO; var parcours := 0.0; var large := 1.0; var ouvre := 0.0
 func _ready() -> void:
 	top_level = true; mesh = am; extra_cull_margin = 60.0; cast_shadow = 0; physics_interpolation_mode = PHYSICS_INTERPOLATION_MODE_OFF; a.resize(N); b.resize(N); f.resize(N)
-	var m := ShaderMaterial.new(); m.shader = load("res://shaders/sillage.gdshader"); m.set_shader_parameter("ecume", 1.0 if ouvre > 0.0 else 0.0); material_override = m
+	var m := ShaderMaterial.new(); m.shader = Monde.sh("sillage"); m.set_shader_parameter("ecume", 1.0 if ouvre > 0.0 else 0.0); material_override = m
 func avancer(dt: float, g: Vector3, d: Vector3, force: float, oeil: Vector3) -> void:
 	t += dt; a[0] = g; b[0] = d; f[0] = force
 	if t > 0.022:

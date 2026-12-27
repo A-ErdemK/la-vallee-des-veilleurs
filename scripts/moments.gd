@@ -94,7 +94,7 @@ func _chauffer_feu(cam: Camera3D) -> void:                               # le pr
 	if neuf: for n in la: n.visible = true
 	if neuf: f.lumiere.light_energy = 2.0; f.lumiere.shadow_enabled = true; f.braises.emitting = true; f.fumee.emitting = true; for x in f.flammes: x.scale = Vector3.ONE * 0.5
 	var pl := Control.new(); pl.mouse_filter = Control.MOUSE_FILTER_IGNORE; jeu.ui.racine.add_child(pl); jeu.ui.racine.move_child(pl, 0); var x := 0
-	for n in ["impact", "titre", "trait_titre", "filtre"]: var r := ColorRect.new(); r.size = Vector2(24, 24); r.position = Vector2(x, 0); x += 30; r.material = jeu.m.shader(n); r.mouse_filter = Control.MOUSE_FILTER_IGNORE; pl.add_child(r)
+	for n in ["impact", "titre", "trait_titre", "filtre", "nom_feu", "fil_feu", "silence"]: var r := ColorRect.new(); r.size = Vector2(24, 24); r.position = Vector2(x, 0); x += 30; r.material = jeu.m.shader(n); r.mouse_filter = Control.MOUSE_FILTER_IGNORE; pl.add_child(r)
 	var l3: Array[MeshInstance3D] = []
 	for n in ["enseigne", "fil"]: var q := QuadMesh.new(); var mi := MeshInstance3D.new(); mi.mesh = q; mi.material_override = jeu.m.shader(n); mi.cast_shadow = 0; mi.extra_cull_margin = 4.0; add_child(mi); mi.global_position = c + Vector3(l3.size() * 1.5, 5, 6); l3.append(mi)
 	for k in 4: await get_tree().process_frame

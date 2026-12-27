@@ -2,7 +2,7 @@ extends Node3D
 ## Le déroulé : titre, cinq feux, la grande lanterne, puis la vallée illuminée.
 const PHRASES := ["« Ici, le premier veilleur attendait les voyageurs. »", "« Les barques rentraient à la lueur de l'îlot. »", "« D'ici, on voyait venir la neige trois jours avant. »", "« Quand le vent tournait, on chantait pour rester éveillé. »", "« On n'a jamais su qui a laissé mourir les feux. »"]
 var m := Monde.new(); var j := Joueur.new(); var ui := Interface.new(); var so := Sons.new(); var feux: Array[Feu] = []; var lanterne: Feu; var lucioles: Luciole; var fil := Fil.new(); var cine := Camera3D.new()
-var petales := Petales.new(); var etat := "titre"; var haut_t := 0.0; var heure := 0.0; var heure_but := 0.0; var temps := 0.0; var proche: Feu; var vus := {}; var lod0 := -1.0; var mode0 := 0; var opt := {"musique": 0.8, "effets": 0.8, "voix": 0.9, "souris": 0.5, "qualite": 0, "ecran": true, "secousse": 1.0, "vitesse": 1.0, "inverse": false, "eclats": true, "combats": true, "doux": false}; var air: Air; var oiseau := Oiseau.new(); var souffle := Souffle.new(); var moments := Moments.new(); var petits := Petits.new(); var crosses := Crosses.new(); var epreuves := Epreuves.new(); var faune := Faune.new(); var grotte := Grotte.new(); var luret := Luret.new(); var souvenirs := Souvenirs.new(); var vol := Vol.new(); var echos := Echos.new(); var combat := Combat.new(); var pres_luret := false; var t_vent := 0.0; var mode_photo: Photo; var t_gpu := 0.0; var n_gpu := 0; var echelle := 1.0; var vp: RID; var t_titre := -99.0; var chute: AudioStreamPlayer3D; var eaux: AudioStreamPlayer3D; var test := false; var ph := 0.0; var fini := false; var choc := Vector2.ZERO; var tremble := 0.0; var pret := false
+var petales := Petales.new(); var etat := "titre"; var haut_t := 0.0; var heure := 0.0; var heure_but := 0.0; var temps := 0.0; var proche: Feu; var vus := {}; var lod0 := -1.0; var mode0 := 0; var opt := {"musique": 0.8, "effets": 0.8, "voix": 0.9, "souris": 0.5, "qualite": 0, "ecran": true, "secousse": 1.0, "vitesse": 1.0, "inverse": false, "eclats": true, "combats": true, "doux": false, "grand": false}; var air: Air; var oiseau := Oiseau.new(); var souffle := Souffle.new(); var moments := Moments.new(); var petits := Petits.new(); var crosses := Crosses.new(); var epreuves := Epreuves.new(); var faune := Faune.new(); var grotte := Grotte.new(); var luret := Luret.new(); var souvenirs := Souvenirs.new(); var vol := Vol.new(); var echos := Echos.new(); var combat := Combat.new(); var pres_luret := false; var t_vent := 0.0; var mode_photo: Photo; var t_gpu := 0.0; var n_gpu := 0; var echelle := 1.0; var vp: RID; var t_titre := -99.0; var chute: AudioStreamPlayer3D; var eaux: AudioStreamPlayer3D; var test := false; var ph := 0.0; var fini := false; var choc := Vector2.ZERO; var tremble := 0.0; var pret := false
 const NIVEAUX := [["automatique", 0.0], ["maximale", 1.0], ["équilibrée", 0.8], ["légère", 0.65]]
 
 func _ready() -> void:
@@ -22,7 +22,7 @@ func _ready() -> void:
 	add_child(cine); cine.far = 1500.0; cine.fov = 52.0; cine.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; cine.current = true
 	chute = AudioStreamPlayer3D.new(); chute.stream = Sons.boucle("l_chute"); chute.unit_size = 14.0; chute.max_distance = 110.0; chute.bus = "Effets"; add_child(chute); chute.position = Vector3(-22, 14, -92); chute.play()
 	add_child(gerbe); eaux = AudioStreamPlayer3D.new(); eaux.stream = Sons.boucle("l_eau"); eaux.unit_size = 6.0; eaux.max_distance = 45.0; eaux.bus = "Effets"; add_child(eaux); eaux.play()
-	vp = get_viewport().get_viewport_rid(); RenderingServer.viewport_set_measure_render_time(vp, true); _qualite(); _charger(); ui.se_souvenir(_nb(), fini); so.monter(_nb()); pret = true; m.regler(heure); await moments.chauffer(cine); t_titre = 0.0; ui.fondu(ui.voile, 0.0, 2.0)
+	vp = get_viewport().get_viewport_rid(); RenderingServer.viewport_set_measure_render_time(vp, true); _qualite(); _charger(); ui.se_souvenir(_nb(), fini); so.monter(_nb()); pret = true; m.regler(heure); await moments.chauffer(cine); t_gpu = 0.0; n_gpu = 0; _qualite(); t_titre = 0.0; ui.fondu(ui.voile, 0.0, 2.0)
 	if visite: ui.titre.visible = false; _commencer(); _rappel()                        # il a déjà choisi : pas de second titre
 	if test: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
@@ -357,12 +357,13 @@ func _eau_proche(p: Vector3) -> Vector3:
 func _image(dt: float) -> void:                                          # résolution intérieure ajustée pour rester fluide
 	if opt["qualite"] != 0 or etat == "pause": return
 	t_gpu += RenderingServer.viewport_get_measured_render_time_gpu(vp); n_gpu += 1
-	if n_gpu >= 50:
-		var g := t_gpu / n_gpu; t_gpu = 0.0; n_gpu = 0; var e := echelle
+	if n_gpu >= 50 or n_gpu >= 12 and t_gpu / n_gpu > 15.0 and etat == "jeu" and combat.actif():                      # en combat, un pic n'attend pas : on allège tout de suite, on ne remonte que sans se presser
+		var g := t_gpu / n_gpu; var long := n_gpu >= 50; t_gpu = 0.0; n_gpu = 0; var e := echelle
 		var pe := minf(1.0, 1080.0 / maxf(1.0, float(get_window().size.y)))      # sur un très grand écran, la même finesse demande une part plus petite
 		if g > 13.2: e = minf(echelle, maxf((0.6 if g < 14.2 else 0.5) * pe, echelle - (0.15 if g > 16.0 else 0.05)))
 		elif g < 10.8: e = minf(1.0, echelle + 0.05)
-		if echelle <= 0.51 * pe and g > 14.2: peine += 1
+		if not long: pass
+		elif echelle <= 0.51 * pe and g > 14.2: peine += 1
 		elif g < 7.5 or (echelle >= 0.9 * pe and g < 12.0): peine -= 1
 		else: peine = 0
 		if peine >= 3 and allege < 2: _alleger(allege + 1)
@@ -398,6 +399,9 @@ func _action(a: String) -> void:
 		"ecran": opt["ecran"] = not opt["ecran"]; _appliquer()
 		"inverse": opt["inverse"] = not opt["inverse"]; _appliquer()
 		"eclats": opt["eclats"] = not opt["eclats"]; _appliquer()
+		"grand": opt["grand"] = not opt["grand"]; _appliquer()
+		"touche": ui.demander_touche(p[1], get_viewport().gui_get_focus_owner() as Button); return
+		"touches": Touches.d_origine(); ui._fin_t("Les touches d'origine sont revenues.")
 		"combats":                                                           # normaux, doux (parade plus large, blessures moitié moins fortes), aucun
 			var c := 2 if not opt["combats"] else (1 if opt["doux"] else 0); c = (c + 1) % 3; opt["combats"] = c != 2; opt["doux"] = c == 1; _appliquer()
 		"photo": _pauser(false); _photo()
@@ -411,7 +415,7 @@ func _action(a: String) -> void:
 func _appliquer() -> void:
 	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Musique"), linear_to_db(maxf(0.001, float(opt["musique"]) * 0.9))); so.fort_effets = linear_to_db(maxf(0.001, float(opt["effets"]))); AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Voix"), linear_to_db(maxf(0.001, float(opt["voix"])))); j.sensi = lerpf(0.0006, 0.0050, float(opt["souris"])); j.secoue = float(opt["secousse"]); j.sensations = float(opt["vitesse"]); vol.force = float(opt["vitesse"]); Touches.force = minf(1.0, float(opt["secousse"])); j.sens_y = -1.0 if opt["inverse"] else 1.0; ui.regl["inverse"].text = "Oui" if opt["inverse"] else "Non"; j.combats = bool(opt["combats"]); ui.regl["combats"].text = "Aucun" if not opt["combats"] else ("Doux" if opt["doux"] else "Normaux"); ui.regl["eclats"].text = "Oui" if opt["eclats"] else "Non"
 	if not test: _fenetre(DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN if opt["ecran"] else DisplayServer.WINDOW_MODE_WINDOWED)
-	ui.regl["ecran"].text = "Oui" if opt["ecran"] else "Non"
+	ui.regl["ecran"].text = "Oui" if opt["ecran"] else "Non"; ui.regl["grand"].text = "Grands" if opt["grand"] else "Normaux"; ui.grand = opt["grand"]; ui.grossir()
 func _fenetre(mode: DisplayServer.WindowMode) -> void:                    # une fenêtre aussi grande que l'écran ressemble au plein écran : elle prend les quatre cinquièmes
 	if mode == DisplayServer.window_get_mode() and mode != DisplayServer.WINDOW_MODE_WINDOWED: return
 	var deja := mode == DisplayServer.window_get_mode(); DisplayServer.window_set_mode(mode); if mode != DisplayServer.WINDOW_MODE_WINDOWED: return
