@@ -35,6 +35,7 @@ func tracer(jeu: Node, duree: float, reste: float) -> void:
 			var d := (s[mini(i + 1, s.size() - 1)] - s[maxi(i - 1, 0)]).normalized(); var o := tous.size()
 			tous.append(s[i]); tous.append(s[i]); nor.append(d); nor.append(d); uv.append(Vector2(long, -1)); uv.append(Vector2(long, 1)); if i < s.size() - 1: ix.append_array([o, o + 1, o + 2, o + 1, o + 3, o + 2])
 			for k in 5: var e: float = s[i].distance_to(jeu.feux[k].global_position); if e < pres[k] - 0.5: pres[k] = e; ou[k] = long
+	if ix.is_empty(): return                                                 # venu tout droit par le raccourci : aucun chemin à redessiner
 	var ar := []; ar.resize(Mesh.ARRAY_MAX); ar[Mesh.ARRAY_VERTEX] = tous; ar[Mesh.ARRAY_NORMAL] = nor; ar[Mesh.ARRAY_TEX_UV] = uv; ar[Mesh.ARRAY_INDEX] = ix; var am := ArrayMesh.new(); am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, ar)
 	var mi := MeshInstance3D.new(); mi.mesh = am; mi.cast_shadow = 0; mi.extra_cull_margin = 4.0; var ma: ShaderMaterial = jeu.m.shader("fil", {}); mi.material_override = ma; add_child(mi); var faits: Array[bool] = [false, false, false, false, false]; var note := [0]
 	var w := mi.create_tween(); w.tween_method(func(x: float) -> void:

@@ -103,7 +103,7 @@ func _en_taille(dt: float) -> void:
 var serre_cam := 0.0; var fourreau := Vector3.ZERO; var f_vit := Vector3.ZERO                    # pendant une forme (formes.gd) : direction de la hampe tenue en fourreau, vitesse imposée
 var serre_t := 0.0; var serre_n := 0; var vrille := 0.0; var second := false; var boule: MeshInstance3D; var boule_f := 0.0
 signal frappe_(n: int)
-var geant := 0.0; var geant_but := 0.0; var combats := true; var melee := 0.0; var fleuri := 0.0; var elan_cam := 0.0; var sens_y := 1.0; var vers_e := Vector3.ZERO; var arme := 0.0; var prise := 0.0; var coup_n := 0; var coup_t := 0.0; var coup_fait := false; var tampon_f := 0.0; var intouchable := 0.0; var bond := 1.0; var ennemis: Array[Vector3] = []
+var enclos := Vector4.ZERO; var serre_g := 0.0; var geant := 0.0; var geant_but := 0.0; var envol := 0.0; var envol_but := 0.0; var combats := true; var melee := 0.0; var fleuri := 0.0; var elan_cam := 0.0; var sens_y := 1.0; var vers_e := Vector3.ZERO; var arme := 0.0; var prise := 0.0; var coup_n := 0; var coup_t := 0.0; var coup_fait := false; var tampon_f := 0.0; var intouchable := 0.0; var bond := 1.0; var ennemis: Array[Vector3] = []
 var vise: Eteint; var bascule := 0.0; var recentre := 0.0; var ravive_t := 0.0; var ravive := false      # l'adversaire fixé (combat.gd) ; un coup sec de souris ou de stick passe au suivant
 var sac: Sac; var endu := 100.0; var endu_m := 100.0; var endu_t := 0.0; var refus := 0.0; var art := 0; var art_de := Vector3.ZERO; var art_v := 1.0; var av_etat := ""      # l'endurance ne compte qu'au combat : on explore librement
 func peut() -> bool:
@@ -464,8 +464,8 @@ func _process(dt: float) -> void:
 	if recentre > 0.0: recentre -= dt; lacet = lerp_angle(lacet, atan2(-regard.x, -regard.z), 1.0 - exp(-12.0 * dt)); tangage = lerpf(tangage, -0.12, 1.0 - exp(-8.0 * dt))
 	if vise and actif and etat != "forme":                                 # fixé : l'adversaire au centre, le héros sur le côté, et le regard monte s'il est grand
 		souris_t = 0.0; var dv := vise.milieu() - global_position; var lv := maxf(1.2, Vector2(dv.x, dv.z).length()); vers_e = vers_e.lerp((dv * Vector3(1, 0, 1)).limit_length(5.0) * 0.24, 1.0 - exp(-5.0 * dt))
-		if Vector2(dv.x, dv.z).length() > 0.7: lacet = lerp_angle(lacet, atan2(-dv.x, -dv.z) + atan2(epaule, lv + dist), 1.0 - exp(-9.0 * dt))
-		tangage = lerpf(tangage, clampf(-0.24 + 0.42 * atan2(dv.y - 1.4, lv), -0.52, 0.08), 1.0 - exp(-6.0 * dt))
+		if Vector2(dv.x, dv.z).length() > 0.7: lacet = lerp_angle(lacet, atan2(-dv.x, -dv.z) + atan2(epaule, lv + dist), 1.0 - exp(-9.0 * dt)) if geant_but < 2.0 else lacet + clampf(wrapf(atan2(-dv.x, -dv.z) + atan2(epaule, lv + dist) - lacet, -PI, PI) * 5.0, -2.4, 2.4) * dt * smoothstep(0.7, 2.0, Vector2(dv.x, dv.z).length())      # un géant qui passe par-dessus nous ne retourne pas l'image d'un coup
+		tangage = lerpf(tangage, clampf(-0.24 + 0.42 * atan2(dv.y - 1.4, lv), -0.52, 0.08) + 0.16 * envol if geant_but < 2.0 else 0.07 + 0.02 * clampf(geant_but - 2.3, 0.0, 0.8) + 0.10 * envol, 1.0 - exp(-(6.0 + 7.0 * envol) * dt))
 	if souris_t > 1.2 and vp.length() > 3.0 and actif and etat != "plane": lacet = lerp_angle(lacet, atan2(-vp.x, -vp.z), (1.0 - exp(-0.55 * dt)) * clampf(1.0 + vp.normalized().dot(-cam.global_basis.z), 0, 1))
 	if not ennemis.is_empty() and arme > 0.0 and souris_t > (0.9 if geant_but < 0.05 else 0.35) and actif:      # au combat, la caméra garde doucement l'ennemi le plus proche dans l'image
 		var pe := ennemis[0]; for e in ennemis: if e.distance_to(global_position) < pe.distance_to(global_position): pe = e
@@ -484,6 +484,9 @@ func _process(dt: float) -> void:
 	haut_c = lerpf(haut_c, 1.55 if etat != "nage" else 1.75, 1.0 - exp(-5.0 * dt))
 	var yeux := lisse + Vector3.UP * haut_c; var vl := visee.length(); if vl > 0.05: var tv := _rayon(yeux, yeux + visee / vl * (vl + 0.32), 1); if tv: visee *= maxf(0.0, tv.position.distance_to(yeux) - 0.32) / vl      # jamais le regard dans un mur
 	var but := lisse + visee + vers_e + Vector3.UP * (haut_c - 0.35 * sg - 0.42 * serre_cam + 0.55 * geant + (0.35 if vise else 0.0) * minf(1.0, melee)); var q := Basis(Vector3.UP, lacet) * Basis(Vector3.RIGHT, tangage - 0.13 * melee); var dd := (dist * (1.0 - 0.13 * serre_cam) + 0.9 * melee * (1.0 - serre_cam) + (1.4 + vit * 0.05 if etat == "plane" else 0.0) + 2.9 * sg + 1.3 * geant + 1.5 * sensations * smoothstep(0.0, 0.7, coup) * smoothstep(1.0, 0.8, coup)) * lerpf(1.0, 0.62, clampf(tangage / 0.9, 0.0, 1.0)); var ec := 0.32 + 0.45 * melee; var tc := _rayon(but, but + q.x * 1.5, 1); if tc: ec = clampf((tc.position.distance_to(but) - 0.34) * 0.5, -0.15, ec)
+	var gg := smoothstep(0.0, 1.0, clampf(geant - 1.2, 0.0, 1.0))                # face à un colosse : basse, serrée, elle le regarde d'en bas, le héros sur le côté, jamais devant lui
+	if envol > 0.01: dd += 4.6 * envol * (1.0 - gg); but.y += (1.0 - gg) * minf(1.0, envol * 1.6) * dd * sin(maxf(tangage, 0.0))      # le même recul pour la caméra ordinaire, sans passer sous le sol
+	if gg > 0.0: but = but.lerp(lisse + visee * 0.3 + Vector3.UP * 1.35, gg); q = Basis(Vector3.UP, lacet) * Basis(Vector3.RIGHT, tangage - 0.13 * melee * (1.0 - gg)); serre_g = lerpf(serre_g, _contact(), 1.0 - exp(-2.6 * dt)); dd = lerpf(dd, 8.6 - 2.0 * smoothstep(2.32, 2.2, geant) + 0.6 * serre_g + 3.4 * clampf(geant - 2.3, 0.0, 0.8) + 1.4 * envol, gg); but.y += gg * smoothstep(2.3, 2.5, geant) * (dd * sin(maxf(tangage, 0.0)) - 0.25); ec = lerpf(ec, 1.20 + 0.55 * serre_g, gg)      # le regard monte, l'œil reste à hauteur d'homme
 	but = but.lerp(intime_p + Vector3.UP * 0.80, fi); dd = lerpf(dd, intime_d, fi); ec = lerpf(ec, 0.0, fi)
 	lien = move_toward(lien, 1.0 if etat == "lien" and lien_t < 0.52 else 0.0, dt * (18.0 if etat == "lien" and lien_t < 0.52 else 3.2)); var li := lien * lien * (3.0 - 2.0 * lien) * sensations      # le Nœud : à l'épaule, en trois images
 	if etat == "lien" and lien_t <= dt * 1.5: lien_a = wrapf(atan2(-regard.x, -regard.z) - lacet, -PI, PI); lien_a += (1.12 if absf(lien_a + 1.12) < absf(lien_a - 1.12) else -1.12); lien_a = clampf(lien_a, -1.9, 1.9)      # de profil, du côté le plus proche : on voit les deux visages et les crosses entre eux
@@ -497,9 +500,13 @@ func _process(dt: float) -> void:
 	if veut_r < recul: recul = lerpf(recul, veut_r, 1.0 - exp(-26.0 * dt))
 	elif recul_t <= 0.0: recul = lerpf(recul, veut_r, 1.0 - exp(-3.2 * dt))
 	fin = but + (fin - but) / long * recul
+	if enclos.w > 0.0:                                                     # chez un gardien, l'œil ne sort jamais du lieu : au bord, il se rapproche et monte un peu
+		var ho := Vector2(fin.x - enclos.x, fin.z - enclos.z); var de_ := ho.length() - enclos.w
+		if de_ > 0.0: ho = ho.normalized() * enclos.w; fin.x = enclos.x + ho.x; fin.z = enclos.z + ho.y; fin.y += minf(de_, 7.0) * 0.10
 	fin.y = maxf(fin.y, monde.sous(fin) + 0.25); if fin.y < Monde.MER + 0.75 and monde.sous(fin) < Monde.MER: fin.y = Monde.MER + 0.75
 	secousse = maxf(rase * 0.16 * sensations, secousse - dt * 1.7); var tm := Time.get_ticks_msec() * 0.03; var se := secousse * secousse * secoue; cam.global_position = fin; cam.global_basis = q * Basis(Vector3.FORWARD, penche * 0.22 + sin(tm * 1.3) * se * 0.05); recul_v += (-recul_c * 420.0 - recul_v * 24.0) * minf(dt, 0.034); recul_c += recul_v * minf(dt, 0.034); cam.h_offset = sin(tm) * se * 0.12 + recul_c.x * secoue; cam.v_offset = cos(tm * 1.7) * se * 0.12 + recul_c.y * secoue
-	fov = lerpf(fov, 64.0 + clampf((velocity.length() - 5.5) * 1.05, 0.0, 20.0) * sensations + rase * 3.0 * sensations, 1.0 - exp(-4.0 * dt)); coup = maxf(0.0, coup - dt * 2.1); geant = lerpf(geant, geant_but, 1.0 - exp(-1.6 * dt)); cam.fov = fov - 9.0 * li + 3.0 * geant - 7.0 * serre_cam + 13.0 * sensations * smoothstep(0.0, 1.0, coup) * smoothstep(1.0, 0.86, coup);
+	fov = lerpf(fov, 64.0 + clampf((velocity.length() - 5.5) * 1.05, 0.0, 20.0) * sensations + rase * 3.0 * sensations, 1.0 - exp(-4.0 * dt)); coup = maxf(0.0, coup - dt * 2.1); geant = lerpf(geant, geant_but, 1.0 - exp(-1.6 * dt)); envol = lerpf(envol, envol_but, 1.0 - exp(-(9.0 if envol_but > envol else 2.6) * dt));      # un géant bondit : on recule et on lève les yeux d'un coup, on revient doucement
+	cam.fov = lerpf(fov + 3.0 * geant, lerpf(32.0, 42.0, serre_g) + 8.0 * envol, gg) - 9.0 * li - 7.0 * serre_cam * (1.0 - gg) + 13.0 * sensations * smoothstep(0.0, 1.0, coup) * smoothstep(1.0, 0.86, coup);
 	if cam.current: monde.suivre(cam.global_position)      # en scène filmée, l'herbe suit la caméra de cinéma (jeu.gd)
 	var rel := -Vector3(velocity.x, clampf(velocity.y, -4.0, 6.0) * 0.5, velocity.z) * 0.95; cape.vent = rel + Vector3(2.4, 0.4, 1.2) * (0.7 + 0.5 * sin(tm * 0.05)); cape.ouvert = lerpf(cape.ouvert, 0.12 if elan_t > 0.27 else (1.0 if etat == "plane" else 0.0), 1.0 - exp(-(26.0 if elan_t > 0.27 else 13.0 if elan_t > 0.0 else 8.0) * dt)); cape.chute = velocity.y; cape.avancer(dt, Vector3(sin(cap), 0, cos(cap)), pivot.global_basis); trainee.avancer(dt, cape.p[Cape.C * 3], cape.p[Cape.C * 3 + Cape.C - 1], clampf((vit - 21.0) / 9.0 + (absf(penche) - 0.30) * 1.6 * smoothstep(9.0, 15.0, vit), 0.0, 1.0) * cape.ouvert if etat == "plane" and elan_t <= 0.0 else (1.0 if elan_t > 0.0 else 0.0), cam.global_position)
 ## Ce qu'il fait quand on le laisse tranquille : se chauffer près d'un feu, grelotter en altitude, lever sa lanterne la nuit, puis s'asseoir.
@@ -595,3 +602,7 @@ func _bras() -> void:                                                    # bras 
 		var tm := Time.get_ticks_msec() * 0.004
 		for s in [["thigh_l", 0.0], ["thigh_r", 2.2], ["calf_l", 0.8], ["calf_r", 3.0], ["foot_l", 0.0], ["foot_r", 1.0]]:
 			var h := sq.find_bone(s[0]); var q := sq.get_bone_rest(h).basis.get_rotation_quaternion() * Quaternion(Vector3.RIGHT if not "foot" in s[0] else Vector3.FORWARD, sin(tm + s[1]) * 0.07); sq.set_bone_pose_rotation(h, sq.get_bone_pose_rotation(h).slerp(q, _pb * 0.9))
+func _contact() -> float:                                                 # 1 quand on est dans les jambes d'un géant : la caméra prend du champ
+	var a := 0.0
+	for e in ennemis: a = maxf(a, smoothstep(6.5, 2.6, Vector2(e.x - global_position.x, e.z - global_position.z).length()))
+	return a

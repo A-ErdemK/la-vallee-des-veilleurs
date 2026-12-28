@@ -1,22 +1,29 @@
 shader_type spatial;
-render_mode unshaded, cull_back, shadows_disabled, fog_disabled;
+render_mode unshaded, cull_back, shadows_disabled, fog_disabled, depth_prepass_alpha;
 #include "commun.gdshaderinc"
-#include "crosse.gdshaderinc"
-// les cinq gardiens, géants, faits d'encre puis de feu. Tirés vers l'œil en profondeur seulement (prof) : ni arbre ni falaise ne les cache, et leur taille à l'écran ne change pas
+#include "braisier.gdshaderinc"
+// les cinq gardiens, géants : de la pierre froide sous la lune, qui se fend et s'embrase de l'intérieur. Tirés vers l'oeil en profondeur seulement (prof) : rien ne les cache, et leur taille à l'écran ne change pas
 uniform float haut = 2.93; uniform float prof = 0.5; uniform float monte = 1.0; uniform float braise = 0.0; uniform float feu = 0.0; uniform float mort = 0.0; uniform float courbe = 0.0; uniform float graine = 0.0;
-varying vec3 p; varying float bord; varying float bas;
+varying vec3 p; varying vec3 nv; varying vec3 nm; varying vec3 oeil_; varying float bas;
 void vertex() {
-	p = VERTEX; float h = clamp(p.y / haut, 0.0, 1.1), a = courbe * h * h, t = floor(TIME * 12.0) / 12.0; vec3 q = p; q.y = p.y - (1.0 - monte) * haut * 1.15; bas = q.y;
-	q = vec3(q.x, q.y * cos(a), q.z + max(q.y, 0.0) * sin(a)); q.xz += vec2(sin(t * 7.0 + p.y * 5.0 + graine), cos(t * 6.0 + p.y * 4.0)) * 0.035 * h * feu;
-	vec4 v = MODELVIEW_MATRIX * vec4(q, 1.0); vec3 n = normalize(MODELVIEW_NORMAL_MATRIX * NORMAL); bord = 1.0 - abs(dot(n, normalize(v.xyz))); v.xyz *= prof; POSITION = PROJECTION_MATRIX * v;
+	p = VERTEX; nm = NORMAL; float h = clamp(p.y / haut, 0.0, 1.1), a = courbe * h * h; vec3 q = p; q.y = p.y - (1.0 - monte) * haut * 1.15; bas = q.y;
+	q = vec3(q.x, q.y * cos(a), q.z + max(q.y, 0.0) * sin(a));
+	vec4 v = MODELVIEW_MATRIX * vec4(q, 1.0); nv = MODELVIEW_NORMAL_MATRIX * NORMAL; oeil_ = normalize(v.xyz); v.xyz *= prof; POSITION = PROJECTION_MATRIX * v;
 }
+float grain(vec3 q, vec3 n, float e) { vec3 b = abs(n) + 0.001; b /= b.x + b.y + b.z; return fbm(q.zy * e + graine) * b.x + fbm(q.xz * e + graine) * b.y + fbm(q.xy * e + graine) * b.z; }
 void fragment() {
-	float t = floor(TIME * 14.0) / 14.0, h = p.y / haut; vec2 l = vec2(p.x + p.z * 0.8, p.y);
-	float poil = vn(vec2(l.x * 9.0 + graine, l.y * 2.4)), nap = vn(vec2(l.x * 3.4 + graine, l.y * 2.2 - t * 3.4)), fin_ = vn(vec2(l.x * 17.0, l.y * 3.6 - t * 6.0 + graine));
-	if (bas < 0.10 + 0.55 * (poil - 0.35) * (1.0 - 0.5 * feu)) discard;                                   // le pied se perd dans la brume, à la touche
-	if (mort > 0.0 && nap * 0.62 + fin_ * 0.38 < mort * 1.15 - 0.18 * (1.0 - h)) discard;
-	float brume = clamp(1.0 - bas * 0.34 + 0.30 * (poil - 0.5), 0.0, 1.0) * (1.0 - feu); vec3 c = mix(L(vec3(0.13, 0.12, 0.20)), L(vec3(0.24, 0.24, 0.35)), step(0.60, poil + 0.25 * bord)); c = mix(c, L(vec3(0.66, 0.68, 0.82)), floor(brume * 4.0 + 0.5) / 4.0); c = mix(c, L(vec3(0.70, 0.73, 0.88)), step(0.78, bord + 0.34 * (poil - 0.5)));      // l'encre, et un filet de lune sur l'arête
-	float br = step(0.5, COLOR.b) * braise; c = mix(c, L(vec3(1.0, 0.66, 0.24)) * 2.4, br);
-	if (feu > 0.0) { float d = smoothstep(0.35, 0.95, bord) * 0.42 + (nap - 0.60) * 0.95 + (fin_ - 0.5) * 0.52 + 0.16 * (1.0 - h); vec3 fe = d < -0.06 ? L(vec3(0.10, 0.03, 0.07)) : teinte_feu(d, 0.04, 0.17, 0.30, 0.44, 0.58); fe = mix(fe, L(vec3(1.0, 0.74, 0.30)) * 1.5, br); c = mix(c, fe, step(h * 0.9 + 0.25 * poil, feu * 1.4)); }
-	ALBEDO = c;
+	float t = TIME, h = p.y / haut; vec3 n = normalize(nv), nn = normalize(nm);
+	float gros = grain(p, nn, 2.2), fin_ = grain(p + 3.1, nn, 9.0); n = normalize(n + vec3(gros - 0.5, fin_ - 0.5, 0.0) * 0.55);      // la pierre mangée par le temps
+	float bord = 1.0 - max(dot(n, -oeil_), 0.0), lune = max(dot(n, normalize(vec3(-0.62, 0.66, 0.22))), 0.0);
+	vec3 pierre = vec3(0.060, 0.066, 0.078) * (0.55 + 0.9 * gros) * (0.65 + 0.7 * fin_), c = pierre * (0.16 + 2.3 * lune) + vec3(0.16, 0.21, 0.30) * pow(bord, 3.0) * (0.35 + 0.65 * lune);
+	float br = step(0.5, COLOR.b) * braise; c = mix(c, vec3(2.4, 1.05, 0.26), br);
+	if (feu > 0.0) {
+		float front = smoothstep(h * 0.9 - 0.10, h * 0.9 + 0.30, feu * 1.35 + 0.35 * (gros - 0.5));                 // l'embrasement monte du sol
+		float fente = pow(1.0 - min(abs(gros - 0.5) * 11.0, 1.0), 2.5), veine = pow(1.0 - min(abs(fin_ - 0.5) * 7.0, 1.0), 3.0);
+		float l1 = fbm(vec2(p.x * 1.5 + p.z + graine, p.y * 1.1 - t * 2.6)), l2 = fbm(vec2(p.x * 4.0 + p.z * 2.0 + l1 * 1.5, p.y * 2.2 - t * 5.0 + graine));
+		float ch = fente * (0.25 + 1.0 * smoothstep(0.35, 0.65, l1)) + veine * 0.20 + (l2 - 0.60) * 1.10 * smoothstep(0.42, 0.72, l1) + 0.50 * pow(bord, 2.5) * l2 + 0.34 * (1.0 - h) * (1.0 - h) - 0.12;
+		c = mix(c, vec3(0.012, 0.007, 0.006) * (0.5 + gros) + chaleur_feu(clamp(ch, 0.0, 1.0)) * smoothstep(0.0, 0.22, ch), front * (1.0 - br));
+	}
+	if (mort > 0.0) { float m = gros * 0.6 + fin_ * 0.4 + 0.18 * (1.0 - h) - mort * 1.25 + 0.05; if (m < 0.0) discard; c = mix(vec3(1.5, 0.42, 0.06), c, smoothstep(0.0, 0.10, m)); }      // il part en cendres, bord rouge
+	ALBEDO = c; ALPHA = smoothstep(0.02, 0.95, bas + 0.5 * (gros - 0.5));                                       // le pied se perd dans la brume
 }

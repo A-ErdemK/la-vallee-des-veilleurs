@@ -1,6 +1,7 @@
 class_name Combat extends Node3D
 ## Le chef d'orchestre des combats : qui se lève, qui a le droit de frapper, ce que chaque coup fait à l'image et à l'oreille.
 const NOMBRE := [1, 1, 0, 2, 2]                                           # les égarés qui viennent d'abord ; ensuite, le gardien du feu
+const ADIEUX := {"passeur": "« J'avais si froid. Merci. »", "faucheur": "« Le champ est fini. Je peux poser la faux. »", "sonneuse": "« Tu as répondu. Quelqu'un écoutait, alors. »", "cendre": "« On nous avait dit de ne plus attendre personne. »", "rondier": "« Il est encore là-haut. C'est lui qui a soufflé les feux. »", "veilleur": "« La mienne s'est éteinte la première. »"}
 const MOTS := ["« J'avais si froid. Merci. »", "« Je gardais l'îlot. J'ai fermé les yeux un instant. »", "« On nous avait dit de ne plus attendre personne. »", "« Il est encore là-haut. C'est lui qui a soufflé les feux. »", "« Monte. Rends-lui sa flamme. »"]
 var jeu: Node; var m: Monde; var j: Joueur; var tous: Array[Eteint] = []; var jeton: Eteint; var pause := 1.5; var lieu := -1; var a_faire := {}; var faits := {}; var vie := 5.0; var vie_m := 5.0; var calme := 0.0; var melee := 0.0; var barre: Control; var barre_a := 0.0; var secoue_b := 0.0; var gele := false; var mort := false; var mheurt: Array[MeshInstance3D] = []; var ih := 0; var anneau: MeshInstance3D; var braises: GPUParticles3D; var gic := Giclee.new(); var dernier: Eteint; var premier: Eteint; var sonneuse: Sonneuse; var vague: MeshInstance3D; var vague_t := 9.0; var vague_ok := false; var repit := 0.0; var chute_t := 0.0; const DIT := ["« N'allume rien. Une flamme, ça finit toujours. »", "« Je les ai soufflées pour ne plus les voir mourir. »", "« La mienne s'est éteinte la première. »"]
 func preparer(jeu_: Node) -> void:
@@ -12,9 +13,9 @@ func preparer(jeu_: Node) -> void:
 	var qa := QuadMesh.new(); qa.size = Vector2(2, 2); qa.orientation = PlaneMesh.FACE_Y; anneau = MeshInstance3D.new(); anneau.mesh = qa; anneau.material_override = m.shader("onde"); anneau.cast_shadow = 0; anneau.visible = false; add_child(anneau)
 	braises = jeu.vol._jet(m.shader("embrun", {"teinte": Color("ffa53d"), "nuit": Color("ffa53d"), "allonge": 5.5}), 40, 0.6, Vector2(3.0, 11.0), -9.0, Vector2(0.012, 0.042)); braises.one_shot = true; braises.explosiveness = 1.0; var pb: ParticleProcessMaterial = braises.process_material; pb.emission_box_extents = Vector3.ONE * 0.12; pb.spread = 62.0; pb.inherit_velocity_ratio = 0.0
 	sonneuse = Sonneuse.new(); add_child(sonneuse); sonneuse.preparer(self, 4); tous.append(sonneuse)
-	gardien = Gardien.new(); add_child(gardien); gardien.preparer(self, 5); gardien.devenir(0); tous.append(gardien); add_child(arene); arene.preparer(self)
+	gardien = Gardien.new(); add_child(gardien); gardien.preparer(self, 5); gardien.devenir(0); tous.append(gardien); colosse = Colosse.new(); add_child(colosse); colosse.preparer(self, 6); tous.append(colosse); colosses[0] = colosse; var fa := Faucheur.new(); add_child(fa); fa.preparer(self, 7); tous.append(fa); colosses[1] = fa; var ca := Carillon.new(); add_child(ca); ca.preparer(self, 8); tous.append(ca); colosses[9] = ca; var fo_ := Fourneau.new(); add_child(fo_); fo_.preparer(self, 9); tous.append(fo_); colosses[2] = fo_; var ro_ := Rondier.new(); add_child(ro_); ro_.preparer(self, 10); tous.append(ro_); colosses[3] = ro_; var ve_ := Veilleur.new(); add_child(ve_); ve_.preparer(self, 11); tous.append(ve_); colosses[5] = ve_; add_child(arene); arene.preparer(self)
 	veille.preparer(self); add_child(gic); gic.preparer(jeu); add_child(formes); formes.preparer(self); add_child(duel); duel.preparer(self); add_child(marques); marques.preparer(self)
-	var c := CanvasLayer.new(); c.layer = 3; add_child(c); barre = Control.new(); barre.position = Vector2(64, 48); barre.mouse_filter = Control.MOUSE_FILTER_IGNORE; barre.draw.connect(_dessiner); c.add_child(barre)
+	var c := CanvasLayer.new(); c.layer = 3; add_child(c); barre = barres; c.add_child(barres); add_child(outre); outre.preparer(self)
 	viseur = Control.new(); viseur.set_anchors_preset(Control.PRESET_FULL_RECT); viseur.mouse_filter = Control.MOUSE_FILTER_IGNORE; viseur.draw.connect(_dessiner_viseur); c.add_child(viseur)
 func chauffer(cam: Camera3D) -> void:                                      # derrière le rideau : un Éteint, une traînée, un impact, une vague, tout ce qu'on verra au premier coup
 	var o := Vector3(0, 60, 100); cam.look_at_from_position(o + Vector3(0, 0, 6), o); var e: Eteint = tous[0]; e.visible = true; e.global_position = o; e.hampe.global_position = o; e.hampe.visible = true; e.lueur.visible = true; e.lueur.global_position = o; e.fumee.restart(); e.fumee.emitting = true; e.or_.restart(); e.or_.emitting = true; e._p("revenu", 0.5)
@@ -50,7 +51,7 @@ func _fixer(dt: float, ici: bool) -> void:
 	if j.vise and absf(j.bascule) > 1.0: var s := _choisir(int(signf(j.bascule))); j.bascule = 0.0; if s: j.vise = s; jeu.so.jouer("clac", 0.3, 1.7)
 	soif = 0.25 if ici and Input.is_action_just_pressed("boire") else soif - dt
 	if soif > 0.0 and lieu >= 0 and j.actif and j.etat == "sol" and j.is_on_floor() and vie < vie_m:
-		soif = 0.0; if gorgees > 0: j.raviver()
+		soif = 0.0; if gorgees > 0: j.raviver(); if jeu.vus.has("boire_dit") and not jeu.vus.has("boire_vu"): jeu.vus["boire_vu"] = true; jeu.ui.conseiller([], 0.0)
 		else: jeu.so.jouer("eteint", 0.4, 1.6); secoue_b = 0.5
 	if j.etat == "ravive" and not j.ravive and j.ravive_t > 0.55:
 		j.ravive = true; gorgees -= 1; vie = minf(vie_m, vie + jeu.sac.soin()); jeu.vus["boire_dit"] = true; jeu.so.jouer("rallume", 0.75, 1.35, 0.0); _gerbe(j.global_position + Vector3.UP * 1.5 + j.regard * 0.4, Vector3.UP); Touches.vibrer(0.4, 0.1, 0.3)
@@ -95,18 +96,30 @@ func _conseils() -> void:                                                  # les
 	if lieu >= 0 and k >= 2 and ouverts.has(lieu) and not jeu.vus.has("taille_dit"): jeu.vus["taille_dit"] = true; await jeu.ui.conseiller(["#saute", "puis", "#frappe", "en l'air, bouton tenu : briser sa garde"], 7.0)
 	if lieu >= 0 and k >= 3 and not jeu.vus.has("serre_dit"): jeu.vus["serre_dit"] = true; jeu.ui.conseiller(["#frappe", "garder appuyé, puis lâcher : la grande roue"], 7.0)
 var formes := Formes.new(); var duel := Duel.new(); var veille := Veille.new(); var marques := Marques.new()
+var colosse: Colosse; var outre := Outre.new(); var barres := Barres.new(); var voulu := {}      # ceux qu'on a choisi d'aller voir
 var gardien: Gardien; var arene := Arene.new(); var ouverts := {}           # feux dont les égarés sont passés : il ne reste que le gardien
 func rang() -> int: return range(5).filter(func(i: int) -> bool: return faits.has(i)).size()
 var qui_feu := {}; var revanches := {}; var defi := -1                    # qui gardait quel feu, et combien de fois on est revenu le défier
-func peut_defier(n: int) -> bool: return lieu < 0 and calme > 9.0 and not mort and j.combats and faits.has(n) and int(qui_feu.get(n, -1)) >= 0 and not a_faire.has(n) and gardien.etat == "loin" and sonneuse.etat == "loin"
-func defier(n: int) -> void: defi = n; ouverts[n] = true; a_faire[n] = [1, 0.3]; vie = vie_m; gorgees = soins_m; j.endu = j.endu_m
+func peut_relever(n: int) -> bool: return lieu < 0 and not outre.occupe and not mort and j.combats and ouverts.has(n) and not faits.has(n) and _chez(n)
+func relever(n: int) -> void: voulu[n] = true; a_faire[n] = [1, 0.0]
+var colosses := {}                                                         # profil du gardien > son géant, bâti quand on en a besoin
+func _qui(n: int) -> int: var k := rang(); return 5 if n == 5 else [0, 1, 2 if faits.has(6) else 9, 2, 3][clampi(k, 0, 4)] if defi != n else int(qui_feu.get(n, 0))
+func choisir(n: int) -> void:
+	var q := _qui(n); if not colosses.has(q): return
+	colosse = colosses[q]
+func _chez(n: int) -> bool: return colosses.has(_qui(n))      # les gardiens qui ont déjà leur propre lieu
+func peut_defier(n: int) -> bool: return lieu < 0 and calme > 9.0 and not mort and j.combats and faits.has(n) and int(qui_feu.get(n, -1)) >= 0 and not a_faire.has(n) and gardien.etat == "loin" and sonneuse.etat == "loin" and not outre.occupe
+func defier(n: int) -> void: defi = n; voulu[n] = true; ouverts[n] = true; a_faire[n] = [1, 0.3]; vie = vie_m; gorgees = soins_m; j.endu = j.endu_m
 func gardiens() -> Array: return range(5).map(func(i: int) -> Array: return [int(qui_feu.get(i, -1)), int(revanches.get(i, 0))])
 func rendre_gardiens(l: Array) -> void:
 	for i in 5:
-		if i < l.size() and l[i] is Array and (l[i] as Array).size() == 2: qui_feu[i] = clampi(int(l[i][0]), -1, 3); revanches[i] = maxi(0, int(l[i][1]))
-		elif faits.has(i): qui_feu[i] = [0, 1, -1, 2, 3][i]
+		if i < l.size() and l[i] is Array and (l[i] as Array).size() == 2: qui_feu[i] = clampi(int(l[i][0]), -1, 9); revanches[i] = maxi(0, int(l[i][1]))
+		elif faits.has(i): qui_feu[i] = [0, 1, 9, 2, 3][i]
 func _lever_gardien(n: int) -> void:
 	var k := rang(); var elle := k == 2 and not faits.has(6) and defi != n
+	if _chez(n):
+		if voulu.has(n) and colosse.etat == "loin": voulu.erase(n); a_faire[n] = [1, 0.5]; pvs = []; roles = []; outre.entrer(n)
+		return
 	if gardien.etat != "loin" or sonneuse.etat != "loin" or not arene.contient(n, j.global_position): a_faire[n][1] = 0.5; return
 	var aj := atan2(-j.cam.global_basis.z.x, -j.cam.global_basis.z.z)
 	for i in 90:
@@ -120,7 +133,7 @@ var garde_n := -1; var roles: Array = []; var pvs: Array = []                   
 func rapprocher(e: Eteint) -> void:                                        # coincé ou trop loin : il se défait en fumée et resurgit près du veilleur
 	rendre(e)
 	for i in 40: var p := _trouver(j.global_position, 4.6, e.cap + PI, i); if p != Vector3.INF: e.naitre(p); return
-func _foyer(n: int) -> Vector3: return jeu.lanterne.global_position if n == 5 else jeu.feux[n].global_position
+func _foyer(n: int) -> Vector3: return Outre.OU if outre.dedans else jeu.lanterne.global_position if n == 5 else jeu.feux[n].global_position
 func au_sommet() -> bool: return j.global_position.y > m.sommet.y - 1.0 and Vector2(j.global_position.x - m.sommet.x, j.global_position.z - m.sommet.z).length() < 6.4
 func _tour(dt: float, ici: bool) -> void:                                  # le premier de tous attend là-haut, adossé à la grande lanterne
 	repit = maxf(0.0, repit - dt)
@@ -130,11 +143,17 @@ func _tour(dt: float, ici: bool) -> void:                                  # le 
 		return
 	if premier.etat == "loin" and j.global_position.distance_to(m.sommet) < 75.0: _asseoir()
 	elif premier.etat == "veille" and ici and lieu < 0 and repit <= 0.0 and au_sommet() and j.etat in ["sol", "roule", "frappe"]:
-		if j.combats: lieu = 5; pause = 2.4; vie = vie_m; gorgees = soins_m; premier.lent = 1.0 if jeu.opt["doux"] else 1.18; premier.lever(); duel.entree(); j.arme = maxf(j.arme, 3.0); jeu.so.jouer("eteint", 1.1, 0.8); jeu.so.effacer(4.0, 1.5)
+		if j.combats:                                                          # il ne se bat pas ici : il t'emmène au fond de sa grande lanterne
+			if not outre.occupe and (chute_n != 5 or premier.global_position.distance_to(j.global_position) < 2.9): premier_dit = 0.0; outre.entrer(5); outre.retour = m.sommet + Vector3(0, 0.1, -4.6); outre.retour_l = PI
 		else: premier.plier(true); jeu.ui.dire(DIT[2], 4.0)
-	if lieu == 5:
+	if lieu == 5 and not outre.dedans and not outre.occupe:
 		chute_t = chute_t + dt if not au_sommet() and j.global_position.y < m.sommet.y + 7.0 or j.global_position.distance_to(m.sommet) > 22.0 else 0.0
 		if chute_t > 2.6: chute_t = 0.0; lieu = -1; jeton = null; repit = 1.0; _asseoir()
+var premier_dit := 0.0
+func _apaiser_premier() -> void:                                           # vaincu, il n'est plus qu'un vieil homme à genoux, là-haut, dans le froid : il reste à lui rendre sa flamme
+	outre.retour = m.sommet + Vector3(0.9, 0.1, 5.5); outre.retour_l = 0.0; outre.adieu(ADIEUX.veilleur); outre.sortir(9.2); vie = vie_m; gorgees = soins_m
+	while outre.dedans: await get_tree().process_frame
+	premier.plier(true)
 func _asseoir() -> void: premier.asseoir(m.sommet + Vector3(0, 0.02, 4.25), 0.0)
 func colere() -> void: duel.tempete()
 var encore := 0
@@ -157,7 +176,7 @@ func ecart(e: Eteint) -> Vector3:
 func _process(dt: float) -> void:
 	if not jeu.pret: return
 	var ici: bool = jeu.etat == "jeu" and not mort; presse_t += dt; if Input.is_action_just_pressed("frappe"): presse_av = presse_t; presse_t = 0.0
-	_fixer(dt, ici); _tour(dt, ici); _souffle(dt); veille.avancer(dt, ici); var gr := 1.0 if lieu >= 0 and (lieu == 5 or gardien.etat != "loin" or sonneuse.etat != "loin") else 0.0; if m.grave != gr: m.aggraver(move_toward(m.grave, gr, dt * 0.5))
+	_fixer(dt, ici); _tour(dt, ici); _souffle(dt); veille.avancer(dt, ici); var gr := 1.0 if lieu >= 0 and (lieu == 5 or outre.dedans or gardien.etat != "loin" or sonneuse.etat != "loin") else 0.0; if m.grave != gr: m.aggraver(move_toward(m.grave, gr, dt * 0.5))
 	if lieu < 0: contres_n = 0; noue = -9
 	if retenu: _suivre_lecon()
 	for k in 2: if fau[k].w < 6.5: fau[k].w += dt; RenderingServer.global_shader_parameter_set("fauche%d" % k, fau[k] if fau[k].w < 6.0 else Vector4(0, 0, 0, 99))
@@ -167,10 +186,11 @@ func _process(dt: float) -> void:
 	j.ennemis.clear(); var reste := 0
 	for e in tous:
 		if e.etat == "loin": continue
-		e.avancer(dt if ici or e.etat in ["fin", "veille", "genoux", "recoit", "debout", "part"] else 0.0); if e.vivant() or e.etat in ["nait", "leve", "tempete", "felure", "arrive"]: reste += 1
+		e.avancer(dt if ici and not (e == colosse and outre.occupe and not outre.joue and e.etat != "fin") or e.etat in ["fin", "veille", "genoux", "recoit", "debout", "part"] else 0.0); if e.vivant() or e.etat in ["nait", "leve", "tempete", "felure", "arrive"]: reste += 1
 		if e.vivant(): j.ennemis.append(e.global_position)
 	if lieu >= 0 and not j.combats: for e in tous: if e.etat != "fin" and not (e.maitre and e.etat == "genoux"): e.ranger()
-	if lieu >= 0:
+	if lieu >= 0 and outre.occupe: calme = 0.0                             # le passage d'un monde à l'autre : rien ne se décide
+	elif lieu >= 0:
 		calme = 0.0; var fl := _foyer(lieu)
 		if reste == 0 and not j.combats: lieu = -1; jeton = null
 		elif reste == 0 and not mort: _fini()
@@ -191,23 +211,27 @@ func _process(dt: float) -> void:
 				if mieux: jeton = mieux; dos_t = 0.0; mieux.attaquer()
 	else:
 		calme += dt; if calme > 2.0 and vie < vie_m: vie = minf(vie_m, vie + dt * 0.7)
-	if lieu == 5 and not mort and duel.dessus() and (j.etat in ["sol", "roule", "forme", "frappe", "touche", "serre"] or j.etat == "air" and j.global_position.y < m.sommet.y + 5.0):      # là-haut, une esquive ou un coup ne jette jamais dans le vide
+	if lieu == 5 and not outre.dedans and not outre.occupe and not mort and duel.dessus() and (j.etat in ["sol", "roule", "forme", "frappe", "touche", "serre"] or j.etat == "air" and j.global_position.y < m.sommet.y + 5.0):      # là-haut, une esquive ou un coup ne jette jamais dans le vide
 		var bo := Vector2(j.global_position.x - m.sommet.x, j.global_position.z - m.sommet.z); if bo.length() > 5.7: bo = bo.normalized() * 5.7; j.global_position.x = m.sommet.x + bo.x; j.global_position.z = m.sommet.z + bo.y
 	jeu.so.but[6] = 1.0 if lieu >= 0 and pause < 2.3 and not mort and not veille.pose else 0.0
-	jeu.so.but[7] = (1.0 if sonneuse.colere else 0.78) if lieu >= 0 and not mort and sonneuse.etat not in ["loin", "fin"] else (0.8 if gardien.colere else 0.45) if lieu >= 0 and not mort and gardien.etat not in ["loin", "fin"] else 0.0      # sa musique à elle : des cloches qui changent de rang
+	jeu.so.but[7] = (1.0 if sonneuse.colere else 0.78) if lieu >= 0 and not mort and sonneuse.etat not in ["loin", "fin"] else (0.8 if gardien.colere or colosse.colere else 0.45) if lieu >= 0 and not mort and (gardien.etat not in ["loin", "fin"] or colosse.etat not in ["loin", "fin", "arrive"]) else 0.0      # sa musique à elle : des cloches qui changent de rang
 	melee = move_toward(melee, (0.0 if veille.pose and lieu < 5 else 1.0) if lieu >= 0 else 0.0, dt * 1.6); RenderingServer.global_shader_parameter_set("melee", melee); j.melee = melee
-	barre_a = move_toward(barre_a, 1.0 if (lieu >= 0 or vie < vie_m or formes.montre > 0.0) and jeu.etat == "jeu" and not veille.pose and sonneuse.etat != "arrive" and gardien.etat != "arrive" and premier.etat != "leve" else 0.0, dt * 3.0); barre.modulate.a = 0.0 if formes.n in [1, 5, 6] and formes.oeil.current else barre_a; secoue_b = maxf(0.0, secoue_b - dt * 2.5); traine_t = 0.7 if vie < traine and secoue_b > 0.9 else traine_t - dt; traine = maxf(vie, traine if traine_t > 0.0 else move_toward(traine, vie, dt * 4.0)); if barre_a > 0.0: barre.queue_redraw()
+	barre_a = move_toward(barre_a, 1.0 if (lieu >= 0 or vie < vie_m or formes.montre > 0.0) and jeu.etat == "jeu" and not veille.pose and sonneuse.etat != "arrive" and gardien.etat != "arrive" and colosse.etat != "arrive" and premier.etat != "leve" else 0.0, dt * 3.0); barres.montrer(0.0 if formes.n in [1, 5, 6] and formes.oeil.current or outre.joue else barre_a); barres.heros(vie, vie_m, j.endu, j.endu_m, gorgees, soins_m, formes.souffle if formes.nb() > 0 else 0.0, int(Formes.PLEIN) if formes.nb() > 0 else 0); if j.refus > 0.95 or formes.refus > 0.95: barres.refuser()
+	if secoue_b > 0.95: barres.secouer(0.8)
+	; secoue_b = maxf(0.0, secoue_b - dt * 2.5); traine_t = 0.7 if vie < traine and secoue_b > 0.9 else traine_t - dt; traine = maxf(vie, traine if traine_t > 0.0 else move_toward(traine, vie, dt * 4.0)); pass
 func _fini() -> void:
-	var n := lieu; lieu = -1; jeton = null; if n == 5: jeu.ui.dire(DIT[2], 4.0); return
+	var n := lieu; lieu = -1; jeton = null; if n == 5: _apaiser_premier(); return
 	if not ouverts.has(n): ouverts[n] = true; a_faire[n] = [1, 1.2]; pvs = []; roles = []; vie = vie_m; gorgees = soins_m; return      # les égarés sont réchauffés : le gardien se lève
-	if gardien.etat == "fin" and defi == n:                                 # une revanche gagnée : la lame y prend un peu de sa force
-		defi = -1; a_faire.erase(n); revanches[n] = int(revanches.get(n, 0)) + 1; vie = vie_m; gorgees = soins_m; var tr: String = "Ta lame est mieux trempée" if jeu.sac.tremper() else "Encore plus fort la prochaine fois"; var tn: String = gardien.pr.titre
+	var gd: Gardien = colosse if colosse.etat == "fin" else gardien; var elle := gd == colosse and colosse.fichier == "sonneuse"; if gd == colosse: outre.adieu(String(ADIEUX.get(colosse.fichier, MOTS[jeu._nb() - 1])) if defi != n and not veille.paix else ""); outre.sortir(8.4)
+	if gd.etat == "fin" and defi == n:                                 # une revanche gagnée : la lame y prend un peu de sa force
+		defi = -1; a_faire.erase(n); revanches[n] = int(revanches.get(n, 0)) + 1; vie = vie_m; gorgees = soins_m; var tr: String = "Ta lame est mieux trempée" if jeu.sac.tremper() else "Encore plus fort la prochaine fois"; var tn: String = gd.pr.titre
 		get_tree().create_timer(1.4, false).timeout.connect(func() -> void: jeu.ui.forme("", tn, tr); jeu.so.jouer("rallume", 1.1, 0.8, 0.0)); jeu._sauver(); return
-	if gardien.etat == "fin": qui_feu[n] = gardien.qui; jeu.sac.tremper()
-	if gardien.etat == "fin": var ti: String = gardien.pr.titre; get_tree().create_timer(1.4, false).timeout.connect(func() -> void: jeu.ui.forme("", ti, "Un gardien de moins dans le noir"); jeu.so.jouer("rallume", 1.1, 0.8, 0.0)); jeu.sac.guerrier(rang()); vie = vie_m; gorgees = soins_m
+	if gd.etat == "fin": qui_feu[n] = gd.qui if not elle else 9; jeu.sac.tremper()
+	if gd.etat == "fin": var ti: String = gd.pr.titre; get_tree().create_timer(1.4 if gd == gardien else 10.2, false).timeout.connect(func() -> void: jeu.ui.forme("", ti, "Un gardien de moins dans le noir"); jeu.so.jouer("rallume", 1.1, 0.8, 0.0)); jeu.sac.guerrier(rang(), 5.2 if gd == gardien else 14.6); vie = vie_m; gorgees = soins_m
+	if elle: faits[6] = true; get_tree().create_timer(17.0, false).timeout.connect(func() -> void: jeu.so.jouer("grelot", 1.0, 1.0, 0.0); jeu.grelot = true; jeu.ui.forme("", "Le grelot", "Il tinte près de ce qui est caché"); jeu._sauver())
 	faits[n] = true; a_faire.erase(n); if sonneuse.etat == "fin": jeu.sac.recevoir(Sac.DONS[2], 9.0); faits[6] = true; sonneuse.adieu(); jeu._sauver(); return
 	if veille.paix: veille.dire(MOTS[jeu._nb() - 1])
-	else: jeu.ui.dire(MOTS[jeu._nb() - 1], 4.5)
+	elif gd != colosse: jeu.ui.dire(MOTS[jeu._nb() - 1], 4.5)
 	jeu._sauver()
 func masque_casse(e: Eteint, p: Vector3, n: int) -> void:                 # le bois du masque cède : un craquement sec, et des braises à la place du sang
 	jeu.so.jouer("craque", 1.1, 1.25 - 0.10 * n, 0.0); jeu.so.jouer("clac", 0.7, 0.7)
@@ -279,6 +303,9 @@ func _ouvrir(e: Eteint, p: Vector3) -> void:                               # le 
 	var de := Time.get_ticks_msec(); var u := 0.0
 	while u < 1.0: u = minf(1.0, (Time.get_ticks_msec() - de) / 850.0); Engine.time_scale = lerpf(0.26, 1.0, smoothstep(0.55, 1.0, u)); await get_tree().process_frame      # du temps réel : même durée quelle que soit la machine
 	Engine.time_scale = 1.0; gele = false
+func meurtrir(q: float) -> void:                                          # blessé par le monde, pas par une arme : rien à contrer
+	vie -= q * (0.5 if jeu.opt["doux"] else 1.0); secoue_b = 1.0; jeu.so.jouer("blesse", 0.9); _heurt(j.global_position + Vector3.UP * 1.2, 1.5, 0.6); Touches.vibrer(0.6, 1.0, 0.25); _geler(0.06)
+	if vie <= 0.0: _tomber()
 func bruler(ou: Vector3) -> bool:                                         # le feu froid mord moitié moins qu'un coup
 	if not j.encaisser(ou): return false
 	if jeu.test: print("BLESSE feu froid vie ", vie - 0.5)
@@ -287,6 +314,7 @@ func bruler(ou: Vector3) -> bool:                                         # le f
 func _tomber() -> void:                                                    # sa lanterne s'éteint : il se réveille près du feu, et eux gardent la chaleur reçue
 	var n := lieu; mort = true; j.actif = false; j.anim = ""; j.jouer("e_fin", 1.0, 0.1); j.geste = 9.0; jeu.ui.rideau_nu(); jeu.ui.fondu(jeu.ui.voile, 1.0, 1.1); await get_tree().create_timer(1.3, false).timeout
 	var garde := tous.map(func(e: Eteint) -> float: return e.pv if e.vivant() else 0.0); roles = tous.filter(func(e: Eteint) -> bool: return e.vivant() and e.pv > 0.0).map(func(e: Eteint) -> int: return e.genre); if n == 5: roles = []
+	if outre.dedans: await outre.sortir(0.0, true)
 	for e in tous: e.ranger()
 	lieu = -1; jeton = null; if n == 5: repit = 3.5; _asseoir()
 	elif n >= 0: pvs = garde.filter(func(x: float) -> bool: return x > 0.0); a_faire[n] = [pvs.size(), 5.0 if not ouverts.has(n) else 2.4]; garde_n = n
@@ -325,7 +353,7 @@ func _jet_sens(n: int, v: Vector3) -> Vector3:                              # la
 	var c := Vector3.UP.cross(v); return (v * 0.55 + {1: c, 2: -c + Vector3.UP * 0.6, 3: v + Vector3.UP * 0.3, 5: c, 6: c, 22: c + Vector3.UP * 0.6, 23: c, 25: -c, 26: -c, 27: c + Vector3.UP * 0.2}.get(n, v)).normalized()
 func _faucher(_n: int) -> void:                                           # l'herbe garde la trace de la hampe : l'arc coupé rougeoie, puis repousse
 	fau[fau_i] = Vector4(j.global_position.x, j.global_position.z, atan2(j.regard.x, j.regard.z), 0.0); fau_i = 1 - fau_i
-func _entaille(e: Eteint, n: int, d: Vector3) -> void: formes.gagner(0.6); e.toucher(n, d); gic.jaillir(e.milieu(), d, 1.3); _heurt(e.milieu(), 2.4, randf() * TAU, d); _gerbe(e.milieu(), d)
+func _entaille(e: Eteint, n: int, d: Vector3) -> void: formes.gagner(0.6); e.toucher(n, d); var tp := e.ou_toucher(j.global_position); gic.jaillir(tp, d, 1.3); _heurt(tp, 2.4, randf() * TAU, d); _gerbe(tp, d)
 func _trait(a: Vector3, b: Vector3) -> void:
 	var l := PackedVector3Array(); for i in 15: var u := i / 14.0; l.append(a.lerp(b, u) + Vector3.UP * (1.05 + 0.35 * sin(u * PI)))
 	TraitFeu.peindre(self, m, l, (a + b) * 0.5 + Vector3.UP * 3.0, j.cam.global_position, 0.34, 0.03, 0.03, 0.34, 0.10); jeu.so.jouer("tranche", 1.0, 1.25); jeu.so.jouer("elan", 0.7, 1.2)
@@ -350,11 +378,11 @@ func _frappe(nn: int) -> void:
 	for e in tous:
 		if not e.vivant(): continue
 		if n == 3 and j.art == 1:                                              # Rosée : tout ce que le trait a traversé
-			var s0 := Geometry3D.get_closest_point_to_segment(e.global_position, j.art_de, o); if s0.distance_to(e.global_position) < 1.2 + 0.5 * e.grand: vus += 1; _entaille(e, 5, (o - j.art_de).normalized())
+			var s0 := Geometry3D.get_closest_point_to_segment(e.global_position, j.art_de, o); if s0.distance_to(e.global_position) < 1.2 + 0.5 * minf(e.grand, 2.2): vus += 1; _entaille(e, 5, (o - j.art_de).normalized())
 			continue
-		var v := e.global_position - o; var h := v.y; v.y = 0.0; var d := v.length(); var ang := absf(j.regard.signed_angle_to(v, Vector3.UP)) if d > 0.05 else 0.0
-		var ok: bool = ({1: d < 2.9 and ang < 1.75, 2: d < 2.9 and ang < 1.6, 3: d < 3.1 and ang < 0.75, 4: d < 3.9, 5: d < 3.7, 6: d < 3.7, 7: d < 5.8}[n] if nn < 20 else d < ZONES[nn].x + 0.35 * (e.grand - 1.0) and ang < ZONES[nn].y) and absf(h) < (2.6 if nn == 23 else 1.8)
-		if ok: vus += 1; formes.gagner((0.34 if n < 3 else 0.5) + (0.35 if nn == 27 else 0.0)); mult = fo[0]; casse = fo[1]; e.toucher(n, v.normalized() if d > 0.05 else j.regard); mult = 1.0; casse = 1.0; gic.jaillir(e.milieu(), _jet_sens(nn, v.normalized() if d > 0.05 else j.regard), 0.8 if n < 3 else 1.25); _heurt(e.milieu() - v.normalized() * 0.25, 1.5 if n < 3 else 2.2, randf() * TAU, _fil(nn, v.normalized() if d > 0.05 else j.regard)); _gerbe(e.milieu(), v.normalized()); _bruler(e, 3 if n >= 5 else 1)
+		var v := e.global_position - o; var h := v.y; v.y = 0.0; var d := maxf(0.0, v.length() - e.gros); var ang := absf(j.regard.signed_angle_to(v, Vector3.UP)) if d > 0.05 else 0.0
+		var ok: bool = ({1: d < 2.9 and ang < 1.75, 2: d < 2.9 and ang < 1.6, 3: d < 3.1 and ang < 0.75, 4: d < 3.9, 5: d < 3.7, 6: d < 3.7, 7: d < 5.8}[n] if nn < 20 else d < ZONES[nn].x + 0.35 * (minf(e.grand, 2.2) - 1.0) and ang < ZONES[nn].y) and absf(h) < (2.6 if nn == 23 else 1.8)
+		if ok: vus += 1; formes.gagner((0.34 if n < 3 else 0.5) + (0.35 if nn == 27 else 0.0)); mult = fo[0]; casse = fo[1]; e.toucher(n, v.normalized() if d > 0.05 else j.regard); mult = 1.0; casse = 1.0; gic.jaillir(e.ou_toucher(o), _jet_sens(nn, v.normalized() if d > 0.05 else j.regard), 0.8 if n < 3 else 1.25); _heurt(e.ou_toucher(o) - v.normalized() * 0.25, 1.5 if n < 3 else 2.2, randf() * TAU, _fil(nn, v.normalized() if d > 0.05 else j.regard)); _gerbe(e.ou_toucher(o), v.normalized()); _bruler(e, 3 if n >= 5 else 1)
 	if vus > 0:
 		jeu.so.jouer("choc", 0.9 if n < 3 else 1.15, [1.0, 1.0, 1.08, 0.82, 0.80, 0.86, 0.86, 0.72][n]); if n >= 3: jeu.so.jouer("frappe_sol", 0.45, 1.3); jeu.so.effacer(5.0, 0.25)
 		Touches.vibrer(0.4, 0.7 + 0.1 * mini(n, 3), 0.12); j.secousse = maxf(j.secousse, 0.38 + 0.12 * mini(n, 4)); _geler(0.070 if n < 3 or nn == 26 else (0.140 if nn in [27, 28] else 0.105)); var pp: Vector2 = {1: Vector2(-6.0, -0.8), 2: Vector2(6.0, 0.8), 3: Vector2(1.5, -8.0), 4: Vector2(0.0, -9.0), 5: Vector2(-8.0, 0.0), 6: Vector2(-9.0, 0.0), 7: Vector2(9.0, -3.0)}[n]; j.pousser(pp.x, pp.y)
@@ -383,17 +411,3 @@ func _geler(d: float) -> void:                                            # le t
 	if gele: return
 	gele = true; Engine.time_scale = 0.05; await get_tree().create_timer(d, true, false, true).timeout; Engine.time_scale = _temps(); gele = false
 var traine := 5.0; var traine_t := 0.0
-func _dessiner() -> void:                                                  # en haut à gauche, comme partout où l'on se bat : la vie, l'endurance, puis ce qu'il reste de soins et de souffle
-	var l := 74.0 * vie_m; var dx := secoue_b * sin(secoue_b * 40.0) * 6.0; var noir := Color(0.06, 0.04, 0.08, 0.72); var bas := vie <= 1.5; var bat := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.008)
-	barre.draw_rect(Rect2(dx - 3, -3, l + 6, 27), noir); barre.draw_rect(Rect2(dx, 0, 74.0 * clampf(traine, 0.0, vie_m), 21), Color("f0cf86")); barre.draw_rect(Rect2(dx, 0, 74.0 * maxf(0.0, vie), 21), Color("b5432a").lerp(Color("ff7a3c"), bat * 0.5 if bas else 0.0)); barre.draw_rect(Rect2(dx, 0, 74.0 * maxf(0.0, vie), 5), Color("e8824a"))
-	for i in range(1, int(vie_m)): barre.draw_line(Vector2(dx + i * 74.0, 2), Vector2(dx + i * 74.0, 19), Color(noir, 0.45), 1.5)
-	var le := 2.9 * j.endu_m; var ex := j.refus * sin(j.refus * 40.0) * 5.0; barre.draw_rect(Rect2(ex - 3, 29, le + 6, 19), noir if j.refus < 0.3 else Color(0.45, 0.16, 0.12, 0.8)); barre.draw_rect(Rect2(ex, 32, 2.9 * maxf(0.0, j.endu), 13), Color("7f9a4e") if j.endu > 25.0 else Color("c9a24a")); barre.draw_rect(Rect2(ex, 32, 2.9 * maxf(0.0, j.endu), 3.5), Color("b9cf82"))
-	for i in soins_m:                                                      # ses soins : de petites lanternes, pleines ou éteintes
-		var o := Vector2(13 + i * 34.0, 79); var pl := i < gorgees; barre.draw_arc(o + Vector2(0, -14), 5.0, PI, TAU, 10, Color("d8c49a") if pl else Color(0.35, 0.30, 0.36, 0.8), 2.0, true)
-		barre.draw_rect(Rect2(o + Vector2(-11, -13), Vector2(22, 27)), noir); barre.draw_rect(Rect2(o + Vector2(-9, -11), Vector2(18, 23)), Color(1.0, 0.62, 0.25, 0.28) if pl else Color(0.3, 0.27, 0.32, 0.25)); barre.draw_line(o + Vector2(-12, -13), o + Vector2(12, -13), Color("d8c49a") if pl else Color(0.35, 0.30, 0.36, 0.8), 3.0, true); barre.draw_line(o + Vector2(-12, 14), o + Vector2(12, 14), Color("d8c49a") if pl else Color(0.35, 0.30, 0.36, 0.8), 3.0, true)
-		if pl: jeu.ui._flamme(barre, o + Vector2(0, 2), 7.0, Color("ff8a3c"), true); jeu.ui._flamme(barre, o + Vector2(0, 5), 3.2, Color("fff0c0"), true)
-	if formes.nb() > 0:                                                    # la réserve de souffle : trois petites crosses qui s'embrasent
-		for i in int(Formes.PLEIN):
-			var x := soins_m * 34.0 + 34.0 + i * 34.0 + formes.refus * sin(formes.refus * 40.0) * 6.0; var a := clampf(formes.souffle - i, 0.0, 1.0); var c := PackedVector2Array()
-			for k in 15: var u := k / 14.0; c.append(Vector2(x, 75.0) + 1.35 * (Vector2(-5.0, 12.0 - 30.0 * u) if u < 0.3 else Vector2(1.0, 0.0) + Vector2(cos(PI + (u - 0.3) * 6.2), sin(PI + (u - 0.3) * 6.2)) * 7.0 * exp(-(u - 0.3) * 0.9)))
-			barre.draw_polyline(c, Color(0.08, 0.06, 0.12, 0.70), 8.0, true); if a > 0.02: barre.draw_polyline(c.slice(0, maxi(2, int(ceilf(15 * a)))), Color("ffb04a") if a >= 1.0 else Color("c9562c"), 3.8 if a >= 1.0 else 2.8, true)

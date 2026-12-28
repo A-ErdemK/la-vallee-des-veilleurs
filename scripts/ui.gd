@@ -50,6 +50,8 @@ func _touche(t: String) -> PanelContainer:
 func _ligne(b: HBoxContainer, morceaux: Array) -> void:                    # « [saute] Texte » : les touches sont entre crochets
 	for c in b.get_children(): b.remove_child(c); c.queue_free()
 	for m in morceaux: b.add_child(_cle(m.substr(1)) if m.begins_with("#") else _label(m, texte_f, 38))
+	if b == conseil and chez_lui:                                          # face à un géant : deux lignes courtes sous les fioles, jamais sur son visage
+		for c in b.get_children(): if c is Label and (c as Label).text.length() > 20: var l: Label = c; l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.label_settings = l.label_settings.duplicate(); l.label_settings.font_size = 30; l.custom_minimum_size.x = minf(400.0, 13.0 * l.text.length()); l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 func fondu(n: CanvasItem, a: float, d := 0.5) -> Tween:
 	if _tw.has(n): (_tw[n] as Tween).kill()
 	if a > 0.0: n.visible = true
@@ -65,7 +67,7 @@ func _ready() -> void:
 	v.add_child(_label("La Vallée", titre_f, 132)); v.add_child(_label("des Veilleurs", titre_f, 132)); var es := Control.new(); es.custom_minimum_size.y = 34; v.add_child(es); accroche = _label("Le soir tombe. Rallume les cinq grands feux.", texte_f, 38); v.add_child(accroche); var e2 := Control.new(); e2.custom_minimum_size.y = 40; v.add_child(e2); var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 14); _ligne(h, ["#saute", "pour commencer"]); v.add_child(h); relance = h; var h2 := HBoxContainer.new(); h2.add_theme_constant_override("separation", 14); h2.modulate.a = 0.72; _ligne(h2, ["#pause", "réglages   ", "#vent", "droit à la tour"]); v.add_child(_espace(26)); v.add_child(h2)
 	for x in [[invite, -210.0], [conseil, -120.0]]:
 		var b: HBoxContainer = x[0]; racine.add_child(b); b.alignment = BoxContainer.ALIGNMENT_CENTER; b.add_theme_constant_override("separation", 12); b.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE); b.offset_top = x[1]; b.offset_bottom = x[1] + 60.0; b.modulate.a = 0.0; b.visible = false; b.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var ls := LabelSettings.new(); ls.font = titre_f; ls.font_size = 50; ls.font_color = CREME; ls.shadow_color = Color(0.08, 0.05, 0.12, 0.6); ls.shadow_size = 26; ls.outline_size = 14; ls.outline_color = Color(0.10, 0.05, 0.12, 0.82); phrase.label_settings = ls; phrase.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; phrase.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; racine.add_child(phrase); phrase.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE); phrase.offset_left = 110; phrase.offset_right = -110; phrase.offset_top = -290; phrase.offset_bottom = -200; phrase.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM; phrase.grow_vertical = Control.GROW_DIRECTION_BEGIN; phrase.modulate.a = 0.0
+	var ls := LabelSettings.new(); ls.font = titre_f; ls.font_size = 50; ls.font_color = CREME; ls.shadow_color = Color(0.03, 0.03, 0.04, 0.6); ls.shadow_size = 26; ls.outline_size = 14; ls.outline_color = Color(0.05, 0.045, 0.05, 0.82); phrase.label_settings = ls; phrase.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; phrase.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; racine.add_child(phrase); phrase.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE); phrase.offset_left = 110; phrase.offset_right = -110; phrase.offset_top = -290; phrase.offset_bottom = -200; phrase.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM; phrase.grow_vertical = Control.GROW_DIRECTION_BEGIN; phrase.modulate.a = 0.0
 	racine.add_child(feux); feux.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP); feux.offset_top = 50; feux.offset_bottom = 50; feux.modulate.a = 0.0; feux.draw.connect(_dessine_feux); but_t = _label("", texte_f, 40); feux.add_child(but_t); but_t.size = Vector2(1500, 60); but_t.position = Vector2(-750, 34); but_t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; but_s = _label("", texte_f, 28, Color(CREME, 0.85)); feux.add_child(but_s); but_s.size = Vector2(1500, 44); but_s.position = Vector2(-750, 84); but_s.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; for x: Label in [but_t, but_s]: x.label_settings.outline_size = 12; x.label_settings.outline_color = Color(0.09, 0.05, 0.13, 0.72)
 	var cs := LabelSettings.new(); cs.font = texte_f; cs.font_size = 34; cs.font_color = Color("ffe2a8"); cs.shadow_color = Color(0.08, 0.05, 0.12, 0.6); cs.shadow_size = 8; compte.label_settings = cs; racine.add_child(compte); compte.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT); compte.offset_left = -330; compte.offset_right = -60; compte.offset_top = 44; compte.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; compte.modulate.a = 0.0
 	racine.add_child(elans); elans.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM); elans.offset_top = -60; elans.offset_bottom = -60; elans.modulate.a = 0.0; elans.draw.connect(_dessine_elans)
@@ -93,17 +95,23 @@ func elan_rendu() -> void: rendu = 1.0; create_tween().tween_property(self, "ren
 var but_t: Label; var but_s: Label; var but_p: Label
 static func le_but(n: int, fini := false) -> String:                      # toujours la même réponse à « je dois faire quoi ? »
 	return "La vallée est sauvée. Elle est à toi." if fini else "Monte à la tour et bats le Premier Veilleur." if n >= 5 else "Le Premier Veilleur a soufflé les cinq feux de la vallée.\nRallume-les, bats leurs gardiens, puis monte à la tour." if n == 0 else "Rallume les feux et bats leurs gardiens : %d sur 5." % n
+var chez_lui := false
 func montrer_feux(n: int, d := 6.0, fini := false) -> void:
+	if chez_lui: allumes = n; return                                          # chez un gardien, seul le combat a droit à l'image
 	but_t.text = le_but(n, fini); but_s.position.y = 134.0 if "\n" in but_t.text else 84.0; but_s.text = "" if fini else "%s : demander son chemin au vent" % nom("vent"); allumes = n; pulsation = 1.0; feux.visible = true; fondu(feux, 1.0); reste = d
 func conseiller(m: Array, d := 7.0) -> void: _ligne(conseil, m); fondu(conseil, 1.0); _cons += 1; var moi := _cons; await get_tree().create_timer(d, false).timeout; if moi == _cons and conseil.modulate.a > 0.5: fondu(conseil, 0.0)
-func hausser(k: float) -> void: conseil.offset_top = lerpf(-120.0, -262.0 - 100.0 * phrase.modulate.a, k); conseil.offset_bottom = conseil.offset_top + 60.0      # en combat, le conseil passe au-dessus des flammes de vie
+func chez_un_gardien(o: bool) -> void:                                     # face à un géant : sa barre prend le bas, sa voix passe au-dessus, et les conseils se rangent sous nos propres barres
+	chez_lui = o; if o and reste > 0.0: reste = 0.0; fondu(feux, 0.0, 0.3)
+	phrase.offset_top = -104.0 if o else -290.0; phrase.offset_bottom = -30.0 if o else -200.0
+	if o: conseil.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT); conseil.offset_left = 66.0; conseil.offset_top = 150.0; conseil.offset_bottom = 230.0; conseil.alignment = BoxContainer.ALIGNMENT_BEGIN
+	else: conseil.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE); conseil.offset_top = -120.0; conseil.offset_bottom = -60.0; conseil.alignment = BoxContainer.ALIGNMENT_CENTER
 func demander(m: Array) -> void: _ligne(invite, m); fondu(invite, 1.0, 0.2)
 func ne_plus_demander() -> void: fondu(invite, 0.0, 0.2)
 var so: Sons
 func dire(t: String, d := 5.0) -> void:                                # une phrase dite reste affichée au moins le temps de sa voix
 	phrase.text = t
-	if so: d = maxf(d, so.parler(t) + 0.3)
-	fondu(phrase, 1.0, 1.0); _dit += 1; var moi := _dit; await get_tree().create_timer(d, false).timeout; if moi == _dit: fondu(phrase, 0.0, 1.2)
+	if so: var dv := so.parler(t) + 0.3; d = maxf(d, dv) if d > 2.0 else minf(maxf(d, dv), 2.4)      # au combat, le texte n'attend pas la fin de la voix
+	fondu(phrase, 1.0, 1.0 if d > 2.5 else 0.35); _dit += 1; var moi := _dit; await get_tree().create_timer(d, false).timeout; if moi == _dit: fondu(phrase, 0.0, 1.2 if d > 2.5 else 0.4)
 var _bandeau: Control; var _dit := 0; var _cons := 0
 func forme(rang: String, nom_: String, titre_ := "") -> void:              # le nom d'une forme : une étincelle passe, les lettres s'allument, puis partent en braises. Aucun fond.
 	if _bandeau and is_instance_valid(_bandeau): _bandeau.queue_free()
@@ -135,6 +143,7 @@ func surnom(t: String, d: float) -> void:                                 # sous
 	var w := l.create_tween(); w.tween_property(l, "modulate:a", 1.0, 0.35).set_delay(0.45); w.tween_property(l, "modulate:a", 0.0, 0.35).set_delay(d); w.tween_callback(l.queue_free)
 func cinema(oui: bool) -> void:
 	if oui: fondu(conseil, 0.0, 0.3)
+	phrase.offset_top = -80.0 if oui else -325.0; phrase.offset_bottom = -8.0 if oui else -240.0      # au cinéma, la voix se lit dans la bande noire : rien ne passe sur l'image
 	for i in 2: create_tween().tween_property(bandes[i], "custom_minimum_size:y" if i == 0 else "offset_top", (88.0 if oui else 0.0) if i == 0 else (-88.0 if oui else 0.0), 0.8).set_trans(Tween.TRANS_SINE)
 func noter(t: String) -> void: compte.text = t; compte.visible = true; fondu(compte, 1.0, 0.2); await get_tree().create_timer(4.0).timeout; if compte.text == t: fondu(compte, 0.0, 0.8)
 func compter(n: int, t: int) -> void: compte.text = "%d / %d lucioles" % [n, t]; compte.visible = true; fondu(compte, 1.0, 0.2); await get_tree().create_timer(3.0).timeout; if compte.text.begins_with(str(n) + " "): fondu(compte, 0.0, 0.8)

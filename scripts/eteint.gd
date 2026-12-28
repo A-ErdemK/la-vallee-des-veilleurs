@@ -3,7 +3,7 @@ class_name Eteint extends Node3D
 const PV := 4.0
 const FRAPPES := {"e_coup": [0.67, 1.75, 0.95], "e_balaie": [0.65, 1.60, 1.25], "e_souffle": [0.95, 2.10, 0.0]}      # instant du choc, durée, demi-angle touché
 var combat: Node; var mo: Monde; var j: Joueur; var sq: Skeleton3D; var ap: AnimationPlayer; var corps: Node3D; var ma: ShaderMaterial; var mb: ShaderMaterial; var mc: ShaderMaterial; var revenu := 0.0; var mk: ShaderMaterial; var masque: MeshInstance3D; var hampe: Node3D; var fumee: GPUParticles3D; var or_: GPUParticles3D; var lueur: MeshInstance3D; var ml: ShaderMaterial
-var grand := 1.0; var lent := 1.0; var autres: Array[ShaderMaterial] = []      # une géante frappe de plus loin et plus lentement
+var gros := 0.0; var grand := 1.0; var lent := 1.0; var autres: Array[ShaderMaterial] = []      # une géante frappe de plus loin et plus lentement
 var pvm := PV; var maitre := false; var colere := false; var suite := false; var pv := PV; var etat := "loin"; var t := 0.0; var cap := 0.0; var sens := 1.0; var geste := ""; var fait := false; var recul := Vector3.ZERO; var repos := 0.0; var eclair := 0.0; var chaud := 0.0; var y := 0.0; var de := Vector3.ZERO; var gel := 0.0
 static var _buste: ArrayMesh
 func _sans_jambes(me: ArrayMesh) -> ArrayMesh:                           # la robe touche terre : les cuisses, les mollets et les pieds ne feraient que la traverser
@@ -69,6 +69,7 @@ func embraser() -> void: etat = "recoit"; t = 0.0; fait = false; or_.restart(); 
 func partir() -> void: etat = "part"; t = 0.0; or_.restart(); or_.emitting = true
 func _p(n: String, v: float) -> void: ma.set_shader_parameter(n, v); mb.set_shader_parameter(n, v); mc.set_shader_parameter(n, v); for x in autres: x.set_shader_parameter(n, v)
 func vivant() -> bool: return etat not in ["loin", "fin", "nait", "veille", "leve", "tempete", "genoux", "recoit", "debout", "part"]
+func ou_toucher(_o: Vector3) -> Vector3: return milieu()
 func milieu() -> Vector3: return global_position + Vector3.UP * 1.15
 var longue := 0.0                                                         # après trois contres : l'arme tombe, un genou à terre, et tout ce temps pour frapper
 func briser(d: Vector3, long := 0.0) -> void:                             # contré : la garde grande ouverte, la braise qui bat à découvert

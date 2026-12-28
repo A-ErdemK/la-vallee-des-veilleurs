@@ -86,7 +86,7 @@ func _process(dt: float) -> void:
 func _peur(d: float) -> bool: return not ami and (hv > 7.0 and d < 9.0 or hv > 3.0 and d < 4.2 and confiance < 0.9)
 func _guet(d: float, dt: float) -> void:
 	_arreter(dt); regarde = h + Vector3.UP * 1.4; oreille = 1.0; assise = move_toward(assise, 1.0 if t > 0.9 else 0.0, dt * 2.6); _face(h, dt); parle -= dt
-	if not dit and d < 14.0 and hv < 6.5 and jeu.etat == "jeu" and not jeu.combat.actif() and (not jeu.j.combats or jeu.combat.a_faire.is_empty()) and jeu.ui.conseil.modulate.a < 0.05: dit = true; jeu.ui.conseiller(["Il est curieux. Ne bouge plus, il viendra."], 7.0)
+	if not dit and d < 14.0 and hv < 6.5 and jeu.etat == "jeu" and not jeu.combat.outre.dedans and not jeu.combat.outre.occupe and not jeu.combat.actif() and (not jeu.j.combats or jeu.combat.a_faire.is_empty()) and jeu.ui.conseil.modulate.a < 0.05: dit = true; jeu.ui.conseiller(["Il est curieux. Ne bouge plus, il viendra."], 7.0)
 	if _peur(d): _fuir(); return
 	if d < 15.0 and hv < 2.5: confiance = minf(1.0, confiance + dt * (0.09 if calme > 0.5 else 0.035)); vu_le = temps_()
 	if parle < 0.0 and d < 16.0: parle = r.randf_range(3.5, 8.0); dire("luret%d" % (r.randi() % 3), 0.5)

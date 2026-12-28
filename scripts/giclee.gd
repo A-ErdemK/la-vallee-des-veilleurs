@@ -21,7 +21,7 @@ func jaillir(p: Vector3, d: Vector3, force: float) -> void:
 		var t := create_tween(); t.tween_method(func(x: float) -> void: ma.set_shader_parameter("age", x), 0.04, 1.0, 0.36 + 0.10 * force); t.tween_callback(n.hide); tn[inn] = t; inn = (inn + 1) % nappes.size()
 	gouttes.global_transform = Transform3D(Basis.looking_at(-d, Vector3.UP if absf(d.y) < 0.95 else Vector3.RIGHT) * Basis(Vector3.RIGHT, -PI * 0.5 + 1.05), p); gouttes.restart(); gouttes.emitting = true
 	var pl := Vector3(d.x, 0.0, d.z); var s := j._rayon(p + pl * (0.7 + 0.5 * force) + Vector3.UP * 0.6, p + pl * (0.7 + 0.5 * force) + Vector3.DOWN * 3.0, 1)
-	if s and s.normal.y > 0.6:
+	if s and s.normal.y > 0.6 and not range(taches.size()).any(func(i: int) -> bool: return taches[i].visible and ages[i] < 4.0 and taches[i].global_position.distance_to(s.position) < 1.1):      # jamais deux taches l'une sur l'autre
 		var n := taches[it]; var ma := n.material_override as ShaderMaterial; ma.set_shader_parameter("graine", randf() * 40.0); ages[it] = 0.0; it = (it + 1) % taches.size(); var y: Vector3 = s.normal; var z := (pl - y * pl.dot(y)); z = z.normalized() if z.length() > 0.05 else y.cross(Vector3.RIGHT).normalized()
 		n.global_transform = Transform3D(Basis(y.cross(z), y, z).scaled_local(Vector3(1.0, 1.0, 1.7) * (1.0 + 0.55 * force)), s.position + y * 0.035); n.visible = true
 func _process(dt: float) -> void:

@@ -29,7 +29,8 @@ func _degager(p: Vector3, vers: Vector3) -> void:                          # pen
 func _air(dt: float) -> void:
 	var la := combat.lieu == 5 and not combat.mort; var pres: bool = e.etat in ["genoux", "recoit"] and j.global_position.distance_to(e.global_position) < 9.0; lutte = move_toward(lutte, 1.0 if (la or pres) and e.visible else 0.0, dt * 1.6)
 	for a in ajours: a.set_shader_parameter("lui", Vector4(e.global_position.x, e.global_position.y, e.global_position.z, lutte))
-	if la: large = true; j.geant_but = 0.30                                # plus loin et plus large, comme face à la géante
+	if la and combat.outre.dedans: large = false      # dans la grande lanterne, c'est le colosse qui règle l'œil
+	elif la: large = true; j.geant_but = 0.30                                # plus loin et plus large, comme face à la géante
 	elif large: large = false; j.geant_but = 0.0
 	if tient <= 0.0: for c in colonnes: c.visible = true
 func dessus() -> bool: var v := j.global_position - m.sommet; return v.y > -1.6 and Vector2(v.x, v.z).length() < 9.0      # encore sur la tour, ou à peine sorti

@@ -1,0 +1,194 @@
+{
+ "torse": {
+  "os": "spine_02",
+  "origine": [
+   0.0,
+   0.0,
+   0.0
+  ]
+ },
+ "bassin": {
+  "os": "pelvis",
+  "origine": [
+   0.0,
+   0.0,
+   0.0
+  ]
+ },
+ "tete": {
+  "os": "Head",
+  "origine": [
+   0.0,
+   0.0,
+   0.0
+  ]
+ },
+ "bras_l": {
+  "os": "upperarm_l",
+  "origine": [
+   0.0,
+   0.0,
+   0.0
+  ]
+ },
+ "bras_r": {
+  "os": "upperarm_r",
+  "origine": [
+   0.0,
+   0.0,
+   0.0
+  ]
+ },
+ "avant_bras_l": {
+  "os": "lowerarm_l",
+  "origine": [
+   0.0,
+   0.0,
+   0.0
+  ]
+ },
+ "avant_bras_r": {
+  "os": "lowerarm_r",
+  "origine": [
+   0.0,
+   0.0,
+   0.0
+  ]
+ },
+ "main_l": {
+  "os": "hand_l",
+  "origine": [
+   0.0,
+   0.0,
+   0.0
+  ]
+ },
+ "main_r": {
+  "os": "hand_r",
+  "origine": [
+   0.0,
+   0.0,
+   0.0
+  ]
+ },
+ "cuisse_l": {
+  "os": "thigh_l",
+  "origine": [
+   0.0,
+   0.0,
+   0.0
+  ]
+ },
+ "cuisse_r": {
+  "os": "thigh_r",
+  "origine": [
+   0.0,
+   0.0,
+   0.0
+  ]
+ },
+ "mollet_l": {
+  "os": "calf_l",
+  "origine": [
+   0.0,
+   0.0,
+   0.0
+  ]
+ },
+ "mollet_r": {
+  "os": "calf_r",
+  "origine": [
+   0.0,
+   0.0,
+   0.0
+  ]
+ },
+ "coque": {
+  "os": "spine_03",
+  "origine": [
+   0.0,
+   0.0,
+   0.0
+  ]
+ },
+ "coque_1": {
+  "os": "spine_03",
+  "origine": [
+   0.0,
+   0.0,
+   0.0
+  ]
+ },
+ "coque_2": {
+  "os": "spine_03",
+  "origine": [
+   0.0,
+   0.0,
+   0.0
+  ]
+ },
+ "coque_3": {
+  "os": "spine_03",
+  "origine": [
+   0.0,
+   0.0,
+   0.0
+  ]
+ },
+ "coque_4": {
+  "os": "spine_03",
+  "origine": [
+   0.0,
+   0.0,
+   0.0
+  ]
+ },
+ "coque_5": {
+  "os": "spine_03",
+  "origine": [
+   0.0,
+   0.0,
+   0.0
+  ]
+ },
+ "coque_6": {
+  "os": "spine_03",
+  "origine": [
+   0.0,
+   0.0,
+   0.0
+  ]
+ },
+ "fanal": {
+  "os": "spine_03",
+  "origine": [
+   0.0321,
+   2.0733,
+   0.338
+  ]
+ },
+ "maillon": {
+  "os": "spine_03",
+  "origine": [
+   0.0321,
+   2.0733,
+   0.338
+  ]
+ },
+ "rame": {
+  "os": "hand_r",
+  "origine": [
+   -0.722,
+   1.441,
+   -0.03
+  ]
+ },
+ "membrures": {
+  "os": "spine_03",
+  "origine": [
+   0.0,
+   0.0,
+   0.0
+  ]
+ }
+}

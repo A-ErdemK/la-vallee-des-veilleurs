@@ -70,7 +70,9 @@ func _dist(p: Vector2, l: PackedVector2Array) -> float:
 	for i in l.size() - 1: m = minf(m, p.distance_to(Geometry2D.get_closest_point_to_segment(p, l[i], l[i + 1])))
 	return m
 
+var ailleurs := 0.0                                                       # au-delà de x = 1000, on est chez un gardien : le sol y est plat, à cette hauteur
 func hauteur(x: float, z: float) -> float:
+	if x > 1000.0 and ailleurs > 0.0: return ailleurs
 	var u := clampf((x / TAILLE + 0.5) * (N - 1), 0, N - 1.001); var v := clampf((z / TAILLE + 0.5) * (N - 1), 0, N - 1.001)
 	var i := int(u); var j := int(v); var fx := u - i; var fz := v - j; var k := j * N + i
 	return lerpf(lerpf(haut[k], haut[k + 1], fx), lerpf(haut[k + N], haut[k + N + 1], fx), fz)

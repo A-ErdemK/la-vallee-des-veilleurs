@@ -22,7 +22,8 @@ func _ready() -> void:
 	add_child(cine); cine.far = 1500.0; cine.fov = 52.0; cine.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; cine.current = true
 	chute = AudioStreamPlayer3D.new(); chute.stream = Sons.boucle("l_chute"); chute.unit_size = 14.0; chute.max_distance = 110.0; chute.bus = "Effets"; add_child(chute); chute.position = Vector3(-22, 14, -92); chute.play()
 	add_child(gerbe); eaux = AudioStreamPlayer3D.new(); eaux.stream = Sons.boucle("l_eau"); eaux.unit_size = 6.0; eaux.max_distance = 45.0; eaux.bus = "Effets"; add_child(eaux); eaux.play()
-	vp = get_viewport().get_viewport_rid(); RenderingServer.viewport_set_measure_render_time(vp, true); sac.preparer(self, ui); _qualite(); _charger(); sac.appliquer(); ui.se_souvenir(_nb(), fini); so.monter(_nb()); pret = true; m.regler(heure); await moments.chauffer(cine); t_gpu = 0.0; n_gpu = 0; _qualite(); t_titre = 0.0; ui.fondu(ui.voile, 0.0, 2.0)
+	vp = get_viewport().get_viewport_rid(); RenderingServer.viewport_set_measure_render_time(vp, true); sac.preparer(self, ui); _qualite(); _charger(); sac.appliquer(); ui.se_souvenir(_nb(), fini); so.monter(_nb()); pret = true; m.regler(heure); await moments.chauffer(cine); t_gpu = 0.0; n_gpu = 0; _qualite(); t_titre = 0.0; for c_: CanvasItem in ui.voile.get_children(): create_tween().tween_property(c_, "modulate:a", 0.0, 0.3)
+	ui.fondu(ui.voile, 0.0, 2.0)
 	if visite: ui.titre.visible = false; _commencer(); _rappel()                        # il a déjà choisi : pas de second titre
 	if test: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
@@ -128,7 +129,7 @@ func _apres(f: Feu, mots: Array) -> void:                                 # une 
 	if _nb() == n and f.global_position.distance_to(j.global_position) < 60.0: ui.conseiller(mots, 8.0)
 func _glisser(but: Camera3D, d: float, arc := 0.0) -> void:                           # la caméra de cinéma rejoint celle du joueur
 	var a := cine.global_transform; var f := cine.fov; var t := 0.0; cine.current = true
-	while t < 1.0: t = minf(1.0, t + get_process_delta_time() / d); var u := t * t * (3.0 - 2.0 * t); cine.global_transform = a.interpolate_with(but.global_transform, u); cine.global_position.y += sin(u * PI) * arc; cine.fov = lerpf(f, but.fov, u); await get_tree().process_frame
+	while t < 1.0 and is_inside_tree(): t = minf(1.0, t + get_process_delta_time() / d); var u := t * t * (3.0 - 2.0 * t); cine.global_transform = a.interpolate_with(but.global_transform, u); cine.global_position.y += sin(u * PI) * arc; cine.fov = lerpf(f, but.fov, u); await get_tree().process_frame
 	if but == j.cam: but.current = true                                      # sinon l'image reste sur la caméra de cinéma, qui tremble et enchaîne
 
 var sans_feu := 0.0                                                      # depuis combien de temps il cherche
@@ -267,7 +268,8 @@ func _finale() -> void:
 		if t > 5.0 and not trace: trace = true; fil.tracer(self, 15.0, 14.0)      # ton voyage, refait sous tes yeux
 		await get_tree().process_frame
 	if not m.aube: m.aube = true; heure = maxf(heure, 0.98); heure_but = 0.15
-	RenderingServer.global_shader_parameter_set("eclosion", Vector4(0, 0, 0, -1)); filme = false; vit_h = 0.075; duree = temps; _sauver(); await _glisser(j.cam, 2.6); ui.cinema(false); j.actif = true; etat = "jeu"      # la main revient avec le soleil : la dernière descente est la sienne
+	RenderingServer.global_shader_parameter_set("eclosion", Vector4(0, 0, 0, -1)); filme = false; vit_h = 0.075; duree = temps; _sauver(); await _glisser(j.cam, 2.6); if not is_inside_tree(): return
+	ui.cinema(false); j.actif = true; etat = "jeu"      # la main revient avec le soleil : la dernière descente est la sienne
 	await get_tree().create_timer(1.6, false).timeout; ui.dire("« Va. Quelqu'un garde une place, près du premier feu. »", 5.0); souffle.lancer(j.global_position + Vector3.UP * 1.2, feux[0].global_position); so.jouer("souffle", 0.7, 1.0, 0.05)
 	await get_tree().create_timer(20.0, false).timeout; vit_h = 0.03
 var duree := 0.0; var filme := false; var pres_place := false
@@ -339,12 +341,15 @@ func _process(dt: float) -> void:
 			elif proche == null: ui.ne_plus_demander()
 		if pl and Input.is_action_just_pressed("agir"): pres_luret = false; _caresser()
 		var df := -1; if proche == null and not pg and not pa and not pl and j.etat == "sol" and combat.lieu < 0:
-			for i in 5: if feux[i].allume and feux[i].global_position.distance_to(j.global_position) < 4.4 and combat.peut_defier(i): df = i
+			for i in 5: if feux[i].allume and feux[i].global_position.distance_to(j.global_position) < 4.4 and (combat.peut_defier(i) or combat.peut_relever(i)): df = i
 		if df != pres_defi:
 			pres_defi = df
-			if df >= 0: ui.demander(["#agir", "Défier encore son gardien"])
+			if df >= 0: ui.demander(["#agir", "Défier encore son gardien" if not combat.peut_relever(df) else "Prendre la relève du gardien"])
 			elif proche == null: ui.ne_plus_demander()
-		if df >= 0 and Input.is_action_just_pressed("agir"): pres_defi = -1; ui.ne_plus_demander(); combat.defier(df)
+		if df >= 0 and Input.is_action_just_pressed("agir"):
+			pres_defi = -1; ui.ne_plus_demander()
+			if combat.peut_relever(df): combat.relever(df)
+			else: combat.defier(df)
 		if proche and Input.is_action_just_pressed("agir"):
 			var f := proche; proche = null
 			if f == lanterne: _finale()
@@ -452,8 +457,8 @@ func _sauver() -> void:
 static var visite := false
 const VISITE := {"feux": [true, true, true, true, true], "apaises": [0, 1, 2, 3, 4, 6], "epreuves": [true, true, true, true, true], "luret": true, "temps": 1.0, "duree": 1.0, "vus": ["titre_vu", "frappe_dit", "plane", "vent_dit", "lecon"]}
 func _rappel() -> void:                                                   # il n'a pas eu la leçon : les trois gestes utiles, l'un après l'autre
-	while combat.lieu < 0 or etat != "jeu" or combat.premier.etat in ["leve", "veille"]: await get_tree().create_timer(0.3, false).timeout
-	for l in [["#frappe", "frapper, ou contrer pile quand son arme brille"], ["#roule", "esquiver", "#saute", "sauter par-dessus le souffle"], ["#forme", "lancer une forme de feu"]]:
+	while combat.lieu < 0 or etat != "jeu" or combat.outre.occupe: await get_tree().create_timer(0.3, false).timeout
+	for l in [["#frappe", "frapper, ou contrer pile quand son arme brille"], ["#roule", "esquiver", "#saute", "sauter par-dessus l'ombre"], ["#forme", "lancer une forme de feu"]]:
 		while ui.phrase.modulate.a > 0.1: await get_tree().create_timer(0.3, false).timeout      # sa voix d'abord
 		ui.conseiller(l, 5.0); await get_tree().create_timer(6.0, false).timeout
 func _ou() -> String: return "user://visite.json" if visite else "user://partie.json"

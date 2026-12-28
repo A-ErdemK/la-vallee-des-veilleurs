@@ -56,7 +56,7 @@ func recevoir(l: Array, attend := 0.0) -> void:
 		while jeu.etat != "jeu": await get_tree().create_timer(0.3, false).timeout
 		await _montrer(x)
 	if not jeu.vus.has("sac_dit"): jeu.vus["sac_dit"] = true; ui.conseiller(["#sac", "choisir ta lame et tes artefacts"], 7.0)
-func guerrier(n: int) -> void: recevoir(DONS.get(n, []), 5.2)
+func guerrier(n: int, attend := 5.2) -> void: recevoir(DONS.get(n, []), attend)
 func _process(dt: float) -> void:
 	if don.visible: don.queue_redraw()
 	if visible: stats.queue_redraw(); grand.queue_redraw(); for c in cases: c.queue_redraw()
@@ -69,7 +69,7 @@ func _process(dt: float) -> void:
 # ---- L'écran
 func preparer(jeu_: Node, ui_: Node) -> void:
 	jeu = jeu_; ui = ui_; process_mode = Node.PROCESS_MODE_ALWAYS; ui.racine.add_child(self); set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); visible = false
-	don = Control.new(); ui.racine.add_child(don); don.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT); don.visible = false; don.mouse_filter = Control.MOUSE_FILTER_IGNORE; don.draw.connect(_dessiner_don)
+	don = Control.new(); ui.racine.add_child(don); don.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT); don.visible = false; don.mouse_filter = Control.MOUSE_FILTER_IGNORE; don.draw.connect(_dessiner_don)
 	var f := ColorRect.new(); f.color = Color(0.055, 0.040, 0.095, 0.93); add_child(f); f.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_mot("Équipement", 88, Vector2(170, 84), true); _mot("Lames", 46, Vector2(170, 236), true); _mot("Artefacts", 46, Vector2(170, 506), true); l_trempe = _mot("", 28, Vector2(330, 252), false, 0.6); l_places = _mot("", 28, Vector2(420, 522), false, 0.6)
 	for i in ARMES.size(): _case("l%d" % i, Vector2(170 + i * 176, 312))
@@ -131,8 +131,9 @@ func _montrer(x: String) -> void:
 	don_c = x; don.modulate.a = 0.0; don.visible = true; jeu.so.jouer("luciole", 0.9, 0.75, 0.0); jeu.so.jouer("rallume", 0.45, 1.5, 0.0)
 	var w := don.create_tween(); w.tween_property(don, "modulate:a", 1.0, 0.4); w.tween_interval(4.2); w.tween_property(don, "modulate:a", 0.0, 0.5); await w.finished; don.visible = false
 func _dessiner_don() -> void:
-	var k := don_c.substr(1).to_int(); var d: Dictionary = ARMES[k] if don_c[0] == "l" else OBJETS[k]; var o := Vector2(-560, -330); _icone(don, don_c, o, 1.35)
-	for l: Array in [[ui.titre_f, d.nom, Vector2(92, 4), 48, CREME], [ui.texte_f, "Nouvelle lame" if don_c[0] == "l" else d.fait, Vector2(92, 44), 30, OR]]: don.draw_string_outline(l[0], o + l[2], l[1], HORIZONTAL_ALIGNMENT_LEFT, -1, l[3], 9, Color(0.07, 0.04, 0.10, 0.6)); don.draw_string(l[0], o + l[2], l[1], HORIZONTAL_ALIGNMENT_LEFT, -1, l[3], l[4])
+	var k := don_c.substr(1).to_int(); var d: Dictionary = ARMES[k] if don_c[0] == "l" else OBJETS[k]; var large_t: float = maxf(ui.texte_f.get_string_size("Nouvelle lame" if don_c[0] == "l" else d.fait, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x, ui.titre_f.get_string_size(d.nom, HORIZONTAL_ALIGNMENT_LEFT, -1, 48).x)
+	var o := Vector2(-maxf(560.0, 92.0 + large_t + 60.0), 210); _icone(don, don_c, o, 1.35)      # un texte long pousse l'annonce vers la gauche : jamais coupé par le bord
+	for l: Array in [[ui.titre_f, d.nom, Vector2(92, 4), 48, CREME], [ui.texte_f, "Nouvelle lame" if don_c[0] == "l" else d.fait, Vector2(92, 44), 30, OR]]: don.draw_string_outline(l[0], o + l[2], l[1], HORIZONTAL_ALIGNMENT_LEFT, -1, l[3], 9, Color(0.03, 0.03, 0.03, 0.75)); don.draw_string(l[0], o + l[2], l[1], HORIZONTAL_ALIGNMENT_LEFT, -1, l[3], l[4])
 # ---- Les dessins, à l'encre et au feu
 func _pl(ci: CanvasItem, l: Array, c: Color, o: Vector2, k: float) -> void:
 	var p := PackedVector2Array(); for v: Vector2 in l: p.append(o + v * k)

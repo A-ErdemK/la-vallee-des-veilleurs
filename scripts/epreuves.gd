@@ -136,7 +136,7 @@ func _process(dt: float) -> void:
 	if j == null or not jeu.pret: return
 	t += dt; var h := j.global_position; var joue: bool = jeu.etat == "jeu" and not jeu.combat.actif()
 	for i in range(1, 5):
-		if joue and not faite[i] and not dit.has(i) and h.distance_to(jeu.feux[i].global_position) < 13.0 and portee <= 0.0: dit[i] = true; jeu.ui.conseiller(AVIS[i], 8.0)
+		if joue and not jeu.combat.outre.occupe and not jeu.combat.outre.dedans and not faite[i] and not dit.has(i) and h.distance_to(jeu.feux[i].global_position) < 13.0 and portee <= 0.0: dit[i] = true; jeu.ui.conseiller(AVIS[i], 8.0)
 	_vivre_barques(dt, h, joue); _vivre_cloches(dt, h, joue); _vivre_pierres(dt, h, joue); _vivre_braise(dt, h, joue)
 func _vivre_barques(dt: float, h: Vector3, joue: bool) -> void:
 	for i in 3:

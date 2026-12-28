@@ -11,7 +11,7 @@ func preparer(co: Combat) -> void:
 		var st := SurfaceTool.new(); for x: MeshInstance3D in c.gardien.armes[k]: st.append_from(x.mesh, 0, x.transform)
 		tombes[k].multimesh.mesh = st.commit(); tombes[k].material_override = m.shader("etoffe", {"teinte": Color("241d20"), "genre": 2})
 	tombes[4].multimesh.mesh = tombes[0].multimesh.mesh; tombes[4].material_override = tombes[0].material_override
-	var l := CanvasLayer.new(); l.layer = 3; add_child(l); bar = Control.new(); bar.set_anchors_preset(Control.PRESET_CENTER_TOP); bar.position.y = 92; bar.mouse_filter = Control.MOUSE_FILTER_IGNORE; bar.draw.connect(_dessiner); l.add_child(bar)
+	var l := CanvasLayer.new(); l.layer = 3; add_child(l); bar = Control.new(); bar.set_anchors_preset(Control.PRESET_CENTER_TOP); bar.position.y = 92; bar.mouse_filter = Control.MOUSE_FILTER_IGNORE; l.add_child(bar)
 func _rayons(n: int) -> PackedFloat32Array:                                # l'enceinte s'arrête au bord de l'eau, au pied des murs et avant le vide
 	if ray.has(n): return ray[n]
 	var f: Vector3 = c.jeu.feux[n].global_position; var r := PackedFloat32Array(); r.resize(N); var h0 := m.hauteur(f.x, f.z)
@@ -57,15 +57,15 @@ func _process(dt: float) -> void:
 		if leve <= 0.0 and not la: mur.visible = false; feu = -1; for x in tombes: x.visible = false
 	if la: _degager()
 	if la and not c.mort: _retenir(j, 0.7); _retenir(chef, 1.3)
-	var e := chef if c.lieu < 5 else c.premier; var va: bool = e != null and c.lieu >= 0 and not c.mort and e.etat not in ["loin", "fin", "arrive", "leve", "veille", "genoux"] and c.jeu.etat == "jeu" and not (e.maitre and c.lieu != 5)
-	bar_a = move_toward(bar_a, 1.0 if va else 0.0, dt * 2.5); bar.modulate.a = bar_a * (0.0 if c.formes.oeil.current or c.duel.cam.current else 1.0)
+	var e := chef if c.lieu < 5 or c.outre.dedans else c.premier; var va: bool = e != null and c.lieu >= 0 and not c.mort and e.etat not in ["loin", "fin", "arrive", "leve", "veille", "genoux"] and c.jeu.etat == "jeu" and not (e.maitre and c.lieu != 5)
+	bar_a = move_toward(bar_a, 1.0 if va else 0.0, dt * 2.5); if e: c.barres.boss(_nom_boss(e), clampf(e.pv / e.pvm, 0.0, 1.0) if e.etat != "fin" else 0.0, e.pr.sonne if e is Gardien else (Color("e0b25a") if not e.maitre else Color("ffe2a8")), e.colere, bar_a * (0.0 if c.formes.oeil.current or c.duel.cam.current or c.outre.joue else 1.0))
 	if e and va:
 		var x := clampf(e.pv / e.pvm, 0.0, 1.0); if x < pv - 0.001: attend = 0.55
 		pv = x; attend -= dt; if attend <= 0.0: traine = move_toward(traine, pv, dt * 0.55)
 		traine = maxf(traine, pv)
 	elif e and e.etat == "fin": pv = 0.0; traine = move_toward(traine, 0.0, dt)
 	elif bar_a <= 0.0: pv = 1.0; traine = 1.0
-	if bar_a > 0.0: bar.queue_redraw(); c.jeu.ui.feux.visible = false
+	if bar_a > 0.0: c.jeu.ui.feux.visible = false
 func _retenir(n: Node3D, marge: float) -> void:
 	var f: Vector3 = c.jeu.feux[feu].global_position; var v := Vector2(n.global_position.x - f.x, n.global_position.z - f.z); var r := bord(feu, n.global_position) - marge
 	if v.length() > r:
@@ -76,9 +76,7 @@ func _retenir(n: Node3D, marge: float) -> void:
 		var w := Vector2(n.global_position.x - f.x, n.global_position.z - f.z); w = w.normalized() * maxf(2.5, minf(w.length(), r) - 1.8); n.global_position = Vector3(f.x + w.x, m.hauteur(f.x + w.x, f.z + w.y) + 0.2, f.z + w.y)
 		if n == j: j.velocity = Vector3.ZERO; j.reset_physics_interpolation(); if c.jeu.test: print("ARENE heros remonte ", j.etat, " ", j.global_position)
 	if n == j and j.global_position.y > f.y + 12.0: j.velocity.y = minf(j.velocity.y, -2.0)      # la brume ferme aussi le ciel
-func _dessiner() -> void:                                                  # un nom, un trait : rien derrière
-	var e := chef if c.lieu < 5 else c.premier; if e == null: return
-	var nom_: String = ("Le Premier Veilleur" if not e.colere else "Le Premier Veilleur, dans la tempête") if e.maitre else ((e as Gardien).pr.titre2 if e.colere else (e as Gardien).pr.titre) if e is Gardien else ("La Sonneuse" if not e.colere else "La Sonneuse, cloche fendue"); var l := 860.0; var x := -l * 0.5; var fo: Font = c.jeu.ui.titre_f
-	bar.draw_string_outline(fo, Vector2(x, -12), nom_, HORIZONTAL_ALIGNMENT_LEFT, -1, 40, 10, Color(0.07, 0.04, 0.10, 0.7)); bar.draw_string(fo, Vector2(x, -12), nom_, HORIZONTAL_ALIGNMENT_LEFT, -1, 40, Color("f6ead2"))
-	bar.draw_rect(Rect2(x - 3, -3, l + 6, 20), Color(0.06, 0.04, 0.08, 0.72)); bar.draw_rect(Rect2(x, 0, l * traine, 14), Color("f0cf86")); bar.draw_rect(Rect2(x, 0, l * pv, 14), Color("b5432a")); bar.draw_rect(Rect2(x, 0, l * pv, 4), Color("e8824a"))
-	bar.draw_line(Vector2(0, -3), Vector2(0, 17), Color("f6ead2", 0.55), 1.5) if not e.colere else bar.draw_circle(Vector2(x + l * pv, 7.0), 7.0 + sin(Time.get_ticks_msec() * 0.01), Color("ffb45a"))
+func _nom_boss(e: Eteint) -> String:
+	if e.maitre: return "Le Premier Veilleur" if not e.colere else "Le Premier Veilleur, dans la tempête"
+	if e is Gardien: return (e as Gardien).pr.titre2 if e.colere else (e as Gardien).pr.titre
+	return "La Sonneuse" if not e.colere else "La Sonneuse, cloche fendue"
