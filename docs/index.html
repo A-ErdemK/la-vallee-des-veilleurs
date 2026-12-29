@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>La Vallée des Veilleurs</title>
+<meta name="description" content="A free third-person boss-fight game for Windows. Six giants, six arenas, one lantern.">
+<meta name="theme-color" content="#0a1012">
+<meta property="og:type" content="website">
+<meta property="og:title" content="La Vallée des Veilleurs">
+<meta property="og:description" content="A free third-person boss-fight game for Windows. Six giants, six arenas, one lantern.">
+<meta property="og:image" content="https://a-erdemk.github.io/la-vallee-des-veilleurs/media/social-preview.png">
+<meta property="og:url" content="https://a-erdemk.github.io/la-vallee-des-veilleurs/">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="media/icon.png">
+<link rel="preload" href="fonts/Marcellus-Regular.ttf" as="font" type="font/ttf" crossorigin>
+<style>
+@font-face{font-family:Marcellus;src:url(fonts/Marcellus-Regular.ttf);font-display:swap}
+@font-face{font-family:Alegreya Sans;src:url(fonts/AlegreyaSans-Medium.ttf);font-weight:500;font-display:swap}
+:root{--nuit:#0a1012;--brume:#9db0ae;--papier:#efe6d4;--braise:#ff9a48;--trait:#24302f;--bord:clamp(20px,5vw,72px)}
+*{box-sizing:border-box;margin:0}
+html{scroll-behavior:smooth;background:var(--nuit)}
+body{font:500 1.1875rem/1.55 "Alegreya Sans",system-ui,sans-serif;color:var(--papier);background:var(--nuit);-webkit-font-smoothing:antialiased}
+img,video{display:block;max-width:100%;height:auto}
+a{color:inherit;text-underline-offset:.2em;text-decoration-color:var(--braise)}
+a:focus-visible,video:focus-visible{outline:2px solid var(--braise);outline-offset:4px}
+h1,h2,h3{font-family:Marcellus,serif;font-weight:400;line-height:1.06;text-wrap:balance}
+h2{font-size:clamp(2rem,4.4vw,3.25rem)}
+.large{max-width:1240px;margin-inline:auto;padding-inline:var(--bord)}
+
+.tete{position:relative;min-height:min(100svh,860px);display:grid;align-items:end;overflow:hidden;isolation:isolate}
+.tete>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:46% 30%;z-index:-2}
+.tete::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(to top,var(--nuit) 2%,rgb(10 16 18/.82) 26%,rgb(10 16 18/0) 66%)}
+.tete .large{width:100%;padding-block:40svh clamp(36px,7vh,72px)}
+h1{font-size:clamp(2.75rem,8.4vw,6.5rem);text-shadow:0 2px 30px rgb(10 16 18/.6)}
+.tete p{max-width:34ch;margin-top:18px;font-size:clamp(1.2rem,2vw,1.45rem);line-height:1.4}
+.gestes{display:flex;flex-wrap:wrap;gap:14px 28px;align-items:center;margin-top:30px}
+.prendre{display:inline-block;background:var(--braise);color:#1d0f05;padding:13px 24px 14px;border-radius:3px;text-decoration:none;font-size:1.2rem;line-height:1.2;transition:background .2s}
+.prendre:hover{background:#ffb374}
+.taille{color:var(--brume);font-size:1rem}
+
+.film{padding-block:clamp(56px,9vw,120px)}
+.film video{width:100%;aspect-ratio:16/9;background:#000;border-radius:3px}
+
+.recit{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:28px clamp(32px,7vw,110px);padding-bottom:clamp(64px,10vw,140px)}
+.recit p+p{margin-top:1em}
+.recit p{max-width:60ch}
+
+.gardiens{position:relative}
+.gardiens ol{list-style:none;padding:0}
+.gardien{display:grid;grid-template-columns:44px minmax(0,7fr) minmax(0,4fr);gap:0 clamp(18px,3.4vw,52px);align-items:end;padding-bottom:clamp(44px,6vw,84px);position:relative}
+.gardien:not(:last-child)::before{content:"";position:absolute;left:21.5px;top:56px;bottom:-6px;width:1px;background:var(--trait)}
+.feu{align-self:start;position:sticky;top:26px;width:44px;height:52px;z-index:1;background:var(--nuit)}
+.feu path{fill:none;stroke:#5b6b69;stroke-width:1.6;transition:fill .7s,stroke .7s}
+.feu .coeur{stroke:none;opacity:0;transition:opacity .9s .2s}
+.vif .feu path{fill:var(--braise);stroke:var(--braise)}
+.vif .feu .coeur{fill:#fff0cf;opacity:1}
+.gardien img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:3px;filter:saturate(.35) brightness(.62);transition:filter 1.1s}
+.vif img{filter:none}
+.gardien h3{font-size:clamp(1.6rem,2.7vw,2.3rem)}
+.gardien .fr{color:var(--brume);font-size:1.05rem;margin-top:6px}
+.gardien .dit{margin-top:16px;max-width:26ch}
+
+.vallee{position:relative;margin-top:clamp(20px,4vw,60px)}
+.vallee img{width:100%;max-height:78svh;object-fit:cover}
+.vues{display:grid;grid-template-columns:1fr 1fr;gap:clamp(8px,1vw,14px);margin-top:clamp(8px,1vw,14px)}
+.vues img{width:100%;border-radius:3px}
+
+.jouer{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:32px clamp(32px,7vw,110px);padding-block:clamp(64px,10vw,140px)}
+dl{display:grid;grid-template-columns:auto 1fr;gap:12px 28px}
+dt{color:var(--brume)}
+dd{margin:0}
+footer{border-top:1px solid var(--trait);color:var(--brume);font-size:1.05rem}
+footer .large{display:flex;flex-wrap:wrap;gap:8px 28px;padding-block:28px 40px}
+footer span{margin-right:auto}
+
+@media (max-width:760px){
+  .recit,.jouer{grid-template-columns:1fr}
+  .gardien{grid-template-columns:32px minmax(0,1fr);gap:16px 14px}
+  .gardien>div{grid-column:2}
+  .feu{width:32px;height:42px;top:14px}
+  .gardien:not(:last-child)::before{left:15.5px;top:46px}
+  .tete>img{object-position:52% 30%}
+}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="tete">
+  <img src="media/banner.jpg" width="1600" height="640" alt="A watcher in a straw hat faces a giant holding a blue lantern">
+  <div class="large">
+    <h1>La Vallée des&nbsp;Veilleurs</h1>
+    <p>Six giants stopped believing in fire. Bring it back to them.</p>
+    <div class="gestes">
+      <a class="prendre" href="https://github.com/A-ErdemK/la-vallee-des-veilleurs/releases/latest/download/La-Vallee-des-Veilleurs.zip">Download for Windows</a>
+      <span class="taille">Free, 151 MB, nothing to install</span>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section class="film large" id="trailer">
+    <video controls playsinline preload="none" poster="media/trailer-poster.jpg" width="1280" height="720" aria-label="Trailer, 48 seconds, with sound">
+      <source src="media/trailer.mp4" type="video/mp4">
+    </video>
+  </section>
+
+  <section class="recit large">
+    <h2>You carry the last lit lantern</h2>
+    <div>
+      <p>Five fires used to guard the valley. The First Watcher blew them out so he would never have to see one die.</p>
+      <p>Relight each fire, then answer for it. Every flame has a colossal guardian waiting behind it, with its own ground, its own rule to learn and a second phase. The last one stands at the top of the tower.</p>
+      <p>Between fights the valley is yours to run, climb, swim and glide through.</p>
+    </div>
+  </section>
+
+  <section class="gardiens large" aria-label="The six guardians">
+    <ol id="feux"></ol>
+  </section>
+
+  <section class="vallee">
+    <img src="media/valley.jpg" loading="lazy" width="1600" height="760" alt="The open valley at dusk, with the tower in the distance">
+    <div class="large">
+      <div class="vues">
+        <img src="media/shot-1.jpg" loading="lazy" width="1200" height="675" alt="The watcher dives with a blade on fire">
+        <img src="media/shot-2.jpg" loading="lazy" width="1200" height="675" alt="Jumping over a shockwave">
+        <img src="media/shot-3.jpg" loading="lazy" width="1200" height="675" alt="A field of burning statues">
+        <img src="media/shot-4.jpg" loading="lazy" width="1200" height="675" alt="A duel in mid-air">
+      </div>
+    </div>
+  </section>
+
+  <section class="jouer large" id="play">
+    <div>
+      <h2>Play it tonight</h2>
+      <div class="gestes">
+        <a class="prendre" href="https://github.com/A-ErdemK/la-vallee-des-veilleurs/releases/latest/download/La-Vallee-des-Veilleurs.zip">Download for Windows</a>
+      </div>
+    </div>
+    <dl>
+      <dt>Start</dt><dd>Extract the whole folder, then run Vallee.exe. The game is not signed, so Windows may show a warning the first time.</dd>
+      <dt>Needs</dt><dd>Windows 10 or 11, 64-bit, and a graphics card with Vulkan. It was built on a laptop with integrated graphics.</dd>
+      <dt>Controls</dt><dd>Keyboard and mouse or gamepad. Every key can be changed.</dd>
+      <dt>Language</dt><dd>French menus and subtitles, Japanese or French voices.</dd>
+      <dt>In a hurry</dt><dd>Press F on the title screen to go straight to the final duel.</dd>
+    </dl>
+  </section>
+</main>
+
+<footer><div class="large">
+  <span>Created by Erdem K. Made with Godot. Voices: <a href="https://elevenlabs.io">elevenlabs.io</a></span>
+  <a href="https://github.com/A-ErdemK/la-vallee-des-veilleurs">Source code</a>
+  <a href="https://github.com/A-ErdemK/la-vallee-des-veilleurs/blob/main/CHANGELOG.md">Changelog</a>
+  <a href="https://github.com/A-ErdemK/la-vallee-des-veilleurs/blob/main/CREDITS.md">Credits</a>
+</div></footer>
+
+<script>
+const gardiens = [
+  ["The Ferryman", "Le Passeur", "He used to bring the boats back towards the light."],
+  ["The Great Reaper", "Le Grand Faucheur", "He cut the grass around the fires."],
+  ["The Bell-Ringer", "La Sonneuse", "She rang so that everyone would come home."],
+  ["The Ash-Bearer", "Le Porte-Cendre", "He emptied the hearths at dawn."],
+  ["The Last Patrolman", "Le Dernier Rondier", "He still walks his round, in the dark."],
+  ["The First Watcher", "Le Premier Veilleur", "He blew out the fires so he would not have to watch them die."]
+];
+document.getElementById("feux").innerHTML = gardiens.map(([nom, fr, dit], i) => `<li class="gardien">
+  <svg class="feu" viewBox="0 0 44 52" aria-hidden="true"><path d="M22 6c1 8 11 13 11 24a11 11 0 0 1-22 0c0-6 3-8 5-12 1 3 2 4 4 5 1-6-1-11 2-17z"/><path class="coeur" d="M22 25c1 4 5 5 5 10a5 5 0 0 1-10 0c0-4 4-5 5-10z"/></svg>
+  <img src="media/boss-${i + 1}.jpg" loading="lazy" width="800" height="450" alt="${nom}">
+  <div><h3>${nom}</h3><p class="fr" lang="fr">${fr}</p><p class="dit">${dit}</p></div>
+</li>`).join("");
+const vus = new IntersectionObserver(l => l.forEach(e => { if (e.isIntersecting) { e.target.classList.add("vif"); vus.unobserve(e.target); } }), { rootMargin: "0px 0px -42% 0px" });
+document.querySelectorAll(".gardien").forEach(e => vus.observe(e));
+</script>
+</body>
+</html>

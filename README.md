@@ -13,11 +13,13 @@
 <p align="center">
   <a href="../../releases/latest"><img alt="Latest release" src="https://img.shields.io/badge/download-Windows-c8501e?style=for-the-badge"></a>
   <img alt="Godot 4.8" src="https://img.shields.io/badge/Godot-4.8-478cbf?style=for-the-badge&logo=godotengine&logoColor=white">
-  <img alt="Version 3.0.1" src="https://img.shields.io/badge/version-3.0.1-2b2b33?style=for-the-badge">
+  <a href="../../releases/latest"><img alt="Latest version" src="https://img.shields.io/github/v/release/A-ErdemK/la-vallee-des-veilleurs?style=for-the-badge&label=version&color=2b2b33"></a>
+  <a href="../../actions/workflows/check.yml"><img alt="Check status" src="https://img.shields.io/github/actions/workflow/status/A-ErdemK/la-vallee-des-veilleurs/check.yml?branch=main&style=for-the-badge&label=check"></a>
   <a href="LICENSE"><img alt="Code licence: MIT" src="https://img.shields.io/badge/code-MIT-2b2b33?style=for-the-badge"></a>
 </p>
 
 <p align="center">
+  <a href="https://a-erdemk.github.io/la-vallee-des-veilleurs/"><b>Website</b></a> ·
   <a href="../../releases/latest"><b>Download</b></a> ·
   <a href="#controls">Controls</a> ·
   <a href="#run-it-from-source">Run from source</a> ·
@@ -28,7 +30,7 @@
   <img src="docs/media/trailer.gif" alt="Extract from the trailer: jumping over a shockwave, dodging and striking back" width="100%">
 </p>
 
-The full trailer, with sound, is attached to the [latest release](../../releases/latest).
+Watch the [full trailer, with sound](https://a-erdemk.github.io/la-vallee-des-veilleurs/#trailer), on the game's website.
 
 ## The game
 
@@ -128,4 +130,4 @@ Created by **Erdem K**.
 
 The code is under the [MIT licence](LICENSE). The art, music, voices, story and name are not: see [ASSETS.md](ASSETS.md). Third-party work and tools are listed in [CREDITS.md](CREDITS.md).
 
-Found a bug? [Open an issue](../../issues/new/choose). For a security problem, see [SECURITY.md](SECURITY.md).
+Found a bug? [Open an issue](../../issues/new/choose). To propose a fix, read [CONTRIBUTING.md](CONTRIBUTING.md). For a security problem, see [SECURITY.md](SECURITY.md).
