@@ -1,0 +1,13 @@
+# Godot
+.godot/
+*.translation
+
+# Builds
+build/
+*.exe
+*.pck
+*.zip
+
+# System
+.DS_Store
+Thumbs.db

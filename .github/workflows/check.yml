@@ -1,0 +1,40 @@
+name: Check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  GODOT: 4.8-stable
+  GODOT_SHA256: df6cc1aa1dab73ae61bfe9607a4cbcd8e9d8312f1c2792bc7234c2c3bb3b8893
+
+jobs:
+  project:
+    name: Import and start the game
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Godot
+        run: |
+          curl -fsSLo godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT}/Godot_v${GODOT}_linux.x86_64.zip"
+          echo "${GODOT_SHA256}  godot.zip" | sha256sum -c -
+          unzip -q godot.zip -d "$RUNNER_TEMP"
+          rm godot.zip
+          mv "$RUNNER_TEMP/Godot_v${GODOT}_linux.x86_64" "$RUNNER_TEMP/godot"
+
+      - name: Import the project
+        run: timeout 900 "$RUNNER_TEMP/godot" --headless --path . --import
+
+      - name: Start the game and look for script errors
+        run: |
+          timeout 300 "$RUNNER_TEMP/godot" --headless --path . --quit-after 600 2>&1 | tee run.log
+          if grep -E "SCRIPT ERROR|Parse Error|Failed to load" run.log; then exit 1; fi
