@@ -45,6 +45,9 @@ void fragment() {
 		base *= 0.25 + 1.45 * large.g;
 		base *= 1.0 - 0.45 * smoothstep(0.50, 0.75, texture(bruit, vec2(u * 0.21, q.y * 0.018)).g);      // les coulures
 		base *= 0.80 + 0.40 * fin.a;
+		vec4 vaste = texture(bruit, vec2(u * 0.0125 + 0.3, q.y * 0.021)); float age = smoothstep(0.36, 0.64, vaste.r * 0.7 + vaste.g * 0.3);
+		base *= mix(0.52, 1.34, age); base = mix(base, base * vec3(1.16, 1.02, 0.84), smoothstep(0.45, 0.65, vaste.b));      // des pans entiers noircis, d'autres lavés : jamais deux travées pareilles
+		base *= mix(0.55, 1.0, smoothstep(0.0, 4.5, q.y + (large.r - 0.5) * 3.0));
 		base = mix(base, vec3(0.028, 0.040, 0.050), smoothstep(0.52, 0.75, large.r) * smoothstep(5.0, 0.5, q.y));   // mousse au pied
 	} else if (m < 0.37) {                                        // l'ardoise
 		float rang = fract(lo.y / 0.42);

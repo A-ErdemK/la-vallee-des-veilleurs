@@ -82,7 +82,7 @@ func ambiance() -> Environment:
 	_env.fog_density = 0.82
 	_env.fog_light_color = Color(0.20, 0.24, 0.30)
 	_env.fog_sky_affect = 0.0
-	return _env
+	return Poids.etalonner(_env, "champ")
 
 # 0 → 1 : le vent se lève, le ciel se couvre, le blé se couche
 func humeur(u: float) -> void:
@@ -473,7 +473,8 @@ func _batir_ble() -> void:
 	var moyen := [_touffe(4, 8, 0.54, false), _touffe(5, 8, 0.58, false)]
 	var dedans := func(x: float, z: float, marge: float) -> bool: return Vector2(x, z).length() < _bord(atan2(x, z)) - 0.5 + marge * 0.8
 	_semer(pres, 0.40, 4.0, dedans, 0.0, 7.0)
-	_semer(moyen, 0.98, 4.0, dedans, 7.0, 0.0)
+	_semer(moyen, 0.98, 4.0, dedans, 7.0, 17.0)
+	_semer([_touffe(9, 5, 0.62, false), _touffe(10, 5, 0.66, false)], 1.02, 4.0, dedans, 17.0, 0.0, 1.06)                  # au-delà, cinq tiges suffisent à l'œil
 	var talus := func(x: float, z: float, marge: float) -> bool:
 		var d := Vector2(x, z).length() - _bord(atan2(x, z))
 		return d > 3.3 - marge and Vector2(x, z).length() < 37.0 + marge

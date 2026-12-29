@@ -3,7 +3,7 @@ class_name GrandTitre extends Control
 var pose := 0.0; var parti := 0.0; var mats: Array[ShaderMaterial] = []; var pts := PackedVector2Array()
 static func jouer(jeu: Node) -> void: var t := GrandTitre.new(); jeu.ui.racine.add_child(t); t._lancer(jeu)
 func _mot(t: String, f: Font, s: int, y: float, ecart: int, retard: float) -> void:
-	var fv := FontVariation.new(); fv.base_font = f; fv.spacing_glyph = ecart; var l := Label.new(); var r := LabelSettings.new(); r.font = fv; r.font_size = s; r.font_color = Interface.CREME; r.shadow_color = Color(0.07, 0.04, 0.10, 0.42); r.shadow_size = int(10.0 + s * 0.13); r.shadow_offset = Vector2(0, s * 0.02); r.outline_size = int(3.0 + s * 0.010); r.outline_color = Color(0.09, 0.05, 0.12, 0.45)
+	var fv := FontVariation.new(); fv.base_font = f; fv.spacing_glyph = ecart; var l := Label.new(); var r := LabelSettings.new(); r.font = fv; r.font_size = s; r.font_color = Interface.CREME; Interface.adoucir(r)
 	l.label_settings = r; l.text = t; l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; l.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(l); l.set_anchors_and_offsets_preset(Control.PRESET_CENTER); l.grow_horizontal = Control.GROW_DIRECTION_BOTH; l.offset_left = -900 + ecart * 0.5; l.offset_right = 900 + ecart * 0.5; l.offset_top = y; l.offset_bottom = y + s * 1.3
 	var m := ShaderMaterial.new(); m.shader = Monde.sh("titre"); m.set_shader_parameter("retard", retard); m.set_shader_parameter("bords", Vector2(0.14, 0.86)); l.material = m; mats.append(m)
 func _trait(w: float) -> void:                                            # une longue vague sous le mot, qui remonte et se referme en crosse

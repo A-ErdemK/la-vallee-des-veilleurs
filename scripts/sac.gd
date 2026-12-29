@@ -15,7 +15,7 @@ const OBJETS := [
 	{"nom": "Sève de crosse", "dit": "Trois arbres rallumés, une goutte chacun.", "fait": "Chaque soin rend moitié plus", "ou": 1},
 	{"nom": "Bocal de lucioles", "dit": "Douze lueurs qui refusent de dormir.", "fait": "Le souffle des formes revient plus vite", "ou": 1}]
 const DONS := {0: ["a0", "l1"], 1: ["a1", "l2"], 2: ["a2"], 3: ["a3", "l3"], 4: ["a4"]}      # ce que laisse le premier gardien battu, le deuxième...
-const CREME := Color("f6ead2"); const OR := Color("ffb45a"); const NUIT := Color("120c1a")
+const CREME := Color("f6ead2"); const OR := Color("ffb45a"); const NUIT := Color("0e0d0c")
 var jeu: Node; var ui: Node; var a_moi: Array = []; var portes: Array = []; var lames: Array = [0]; var arme := 0; var cases: Array[Button] = []; var choisi := "l0"; var veille_t := 1.0
 var l_nom: Label; var l_dit: Label; var l_fait: Label; var l_places: Label; var l_geste: Label; var grand: Control; var stats: Control; var don: Control; var don_c := ""
 # ---- Ce que ça change
@@ -70,11 +70,11 @@ func _process(dt: float) -> void:
 func preparer(jeu_: Node, ui_: Node) -> void:
 	jeu = jeu_; ui = ui_; process_mode = Node.PROCESS_MODE_ALWAYS; ui.racine.add_child(self); set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); visible = false
 	don = Control.new(); ui.racine.add_child(don); don.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT); don.visible = false; don.mouse_filter = Control.MOUSE_FILTER_IGNORE; don.draw.connect(_dessiner_don)
-	var f := ColorRect.new(); f.color = Color(0.055, 0.040, 0.095, 0.93); add_child(f); f.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var f := ColorRect.new(); f.color = Color(0.030, 0.028, 0.026, 0.94); add_child(f); f.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_mot("Équipement", 88, Vector2(170, 84), true); _mot("Lames", 46, Vector2(170, 236), true); _mot("Artefacts", 46, Vector2(170, 506), true); l_trempe = _mot("", 28, Vector2(330, 252), false, 0.6); l_places = _mot("", 28, Vector2(420, 522), false, 0.6)
 	for i in ARMES.size(): _case("l%d" % i, Vector2(170 + i * 176, 312))
 	for i in OBJETS.size(): _case("a%d" % i, Vector2(170 + (i % 4) * 176, 582 + (i / 4) * 176))
-	grand = Control.new(); add_child(grand); grand.position = Vector2(1130, 250); grand.mouse_filter = Control.MOUSE_FILTER_IGNORE; grand.draw.connect(func() -> void: if _a(choisi): _icone(grand, choisi, Vector2.ZERO, 2.5))
+	grand = Control.new(); add_child(grand); grand.position = Vector2(1575, 214); grand.mouse_filter = Control.MOUSE_FILTER_IGNORE; grand.draw.connect(func() -> void: if _a(choisi): _icone(grand, choisi, Vector2.ZERO, 2.5))
 	l_nom = _mot("", 66, Vector2(1010, 378), true); l_dit = _mot("", 34, Vector2(1010, 474), false, 0.72, 740); l_fait = _mot("", 36, Vector2(1010, 574), false, 1.0, 740); l_fait.label_settings.font_color = OR
 	l_geste = _mot("", 30, Vector2(1010, 684), false, 0.6, 740)
 	stats = Control.new(); add_child(stats); stats.position = Vector2(1010, 770); stats.mouse_filter = Control.MOUSE_FILTER_IGNORE; stats.draw.connect(_dessiner_stats)
@@ -106,12 +106,15 @@ func _input(e: InputEvent) -> void:
 	if not visible: return
 	if e.is_action_pressed("sac") or e.is_action_pressed("pause") or e is InputEventJoypadButton and (e as InputEventJoypadButton).button_index == JOY_BUTTON_B and e.is_pressed(): get_viewport().set_input_as_handled(); jeu._sac(false)
 func _dessiner_case(b: Button, c: String) -> void:
-	var o := Vector2(78, 72); var sur := b.has_focus(); var t := Time.get_ticks_msec() * 0.003; b.draw_circle(o, 66.0, Color(0.16, 0.11, 0.20, 0.55), true, -1.0, true)
-	if _porte(c): b.draw_circle(o, 66.0, Color(1.0, 0.55, 0.22, 0.13), true, -1.0, true); b.draw_arc(o, 66.0, 0, TAU, 64, Color(OR, 0.9), 3.0, true)
-	if sur: b.draw_arc(o, 73.0 + sin(t) * 1.5, t * 0.4, t * 0.4 + TAU * 0.86, 64, CREME, 2.5, true)
-	if _a(c): _icone(b, c, o, 1.12 if sur else 1.0)
-	else: b.draw_circle(o, 4.0, Color(CREME, 0.28), true, -1.0, true)
-	if _porte(c): ui._flamme(b, o + Vector2(0, 70), 9.0, Color("ff8a3c"), true); ui._flamme(b, o + Vector2(0, 73), 4.0, Color("fff0c0"), true)
+	var o := Vector2(78, 78); var sur := b.has_focus(); var t := Time.get_ticks_msec() * 0.003; var a := _a(c); var q := Rect2(8, 8, 140, 140)      # une niche de pierre sombre, un filet d'or
+	for i in 7: b.draw_rect(q.grow(-10.0 * i), Color(0.62, 0.52, 0.38, 0.018 if a else 0.007))
+	b.draw_rect(q, Color(0.72, 0.60, 0.42, 0.42 if a else 0.16), false, 1.5, true)
+	if _porte(c): b.draw_rect(q, Color(1.0, 0.55, 0.20, 0.07)); b.draw_rect(q, Color(OR, 0.85), false, 2.0, true)
+	if sur:
+		for i in 4: b.draw_rect(q.grow(2.0 + i * 2.5), Color(1.0, 0.86, 0.60, (0.40 - i * 0.09) * (0.85 + 0.15 * sin(t))), false, 2.5, true)
+	if a: _icone(b, c, o, 1.06 if sur else 0.98)
+	else: b.draw_colored_polygon(PackedVector2Array([o + Vector2(0, -7), o + Vector2(5, 0), o + Vector2(0, 7), o + Vector2(-5, 0)]), Color(CREME, 0.16))
+	if _porte(c): ui._flamme(b, Vector2(132, 130), 8.0, Color("ff8a3c"), true); ui._flamme(b, Vector2(132, 132.5), 3.6, Color("fff0c0"), true)
 func _dessiner_stats() -> void:                                            # ce que tu as, et ce que l'objet choisi changerait
 	var av := [pv_max(), float(soins_max()), endu_max(), force() * 100.0, vit() * 100.0, poids() * 100.0]; var ap := av.duplicate(); var k := choisi.substr(1).to_int()
 	if _a(choisi):
@@ -133,53 +136,10 @@ func _montrer(x: String) -> void:
 func _dessiner_don() -> void:
 	var k := don_c.substr(1).to_int(); var d: Dictionary = ARMES[k] if don_c[0] == "l" else OBJETS[k]; var large_t: float = maxf(ui.texte_f.get_string_size("Nouvelle lame" if don_c[0] == "l" else d.fait, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x, ui.titre_f.get_string_size(d.nom, HORIZONTAL_ALIGNMENT_LEFT, -1, 48).x)
 	var o := Vector2(-maxf(560.0, 92.0 + large_t + 60.0), 210); _icone(don, don_c, o, 1.35)      # un texte long pousse l'annonce vers la gauche : jamais coupé par le bord
-	for l: Array in [[ui.titre_f, d.nom, Vector2(92, 4), 48, CREME], [ui.texte_f, "Nouvelle lame" if don_c[0] == "l" else d.fait, Vector2(92, 44), 30, OR]]: don.draw_string_outline(l[0], o + l[2], l[1], HORIZONTAL_ALIGNMENT_LEFT, -1, l[3], 9, Color(0.03, 0.03, 0.03, 0.75)); don.draw_string(l[0], o + l[2], l[1], HORIZONTAL_ALIGNMENT_LEFT, -1, l[3], l[4])
-# ---- Les dessins, à l'encre et au feu
-func _pl(ci: CanvasItem, l: Array, c: Color, o: Vector2, k: float) -> void:
-	var p := PackedVector2Array(); for v: Vector2 in l: p.append(o + v * k)
-	var q := p.duplicate(); q.append(p[0]); ci.draw_polyline(q, NUIT, 5.0 * k, true); ci.draw_colored_polygon(p, c)
-func _tr(ci: CanvasItem, l: Array, c: Color, e: float, o: Vector2, k: float) -> void:
-	var p := PackedVector2Array(); for v: Vector2 in l: p.append(o + v * k)
-	ci.draw_polyline(p, NUIT, (e + 5.0) * k, true); ci.draw_polyline(p, c, e * k, true)
-func _rond(ci: CanvasItem, v: Vector2, r: float, c: Color, o: Vector2, k: float, bord := true) -> void:
-	if bord: ci.draw_circle(o + v * k, (r + 2.5) * k, NUIT, true, -1.0, true)
-	ci.draw_circle(o + v * k, r * k, c, true, -1.0, true)
-func _lueur(ci: CanvasItem, v: Vector2, r: float, c: Color, o: Vector2, k: float) -> void: for i in 5: ci.draw_circle(o + v * k, r * k * (1.0 - i * 0.18), Color(c, 0.07), true, -1.0, true)
-func _flam(ci: CanvasItem, v: Vector2, s: float, o: Vector2, k: float) -> void: _lueur(ci, v, s * 2.6, OR, o, k); ui._flamme(ci, o + v * k, s * k, Color("ff8a3c"), true); ui._flamme(ci, o + (v + Vector2(0, s * 0.3)) * k, s * 0.5 * k, Color("fff0c0"), true)
-func _lame(ci: CanvasItem, larg: float, acier: Color, fil: Color, manche: Color, garde: Color, o: Vector2, k: float) -> void:      # un sabre en biais : le dos, le fil, la garde, la tresse
-	var h := []; var b := []; var f := []
-	for i in 13:
-		var u := i / 12.0; var c := Vector2(-14, 18).lerp(Vector2(46, -44), u) + Vector2(-0.7, -0.7) * 9.0 * sin(u * PI); var n := Vector2(0.72, 0.70); var e := larg * (1.0 if u < 0.86 else (1.0 - u) / 0.14); h.append(c - n * larg * 0.5); b.push_front(c + n * (e - larg * 0.5)); f.append(c + n * (e - larg * 0.5))
-	_pl(ci, h + b, acier, o, k); var p := PackedVector2Array(); for v: Vector2 in f: p.append(o + v * k)
-	ci.draw_polyline(p, fil, 2.2 * k, true); _tr(ci, [Vector2(-17, 21), Vector2(-46, 47)], manche, 8.0, o, k)
-	for i in 5: var c := Vector2(-21, 24.5).lerp(Vector2(-43, 44.5), i / 4.0); ci.draw_line(o + (c + Vector2(-3, -3)) * k, o + (c + Vector2(3, 3)) * k, Color(NUIT, 0.75), 1.8 * k, true)
-	_tr(ci, [Vector2(-23, 11), Vector2(-8, 27)], garde, 5.0, o, k)
-func _arc(v: Vector2, r: float, a: float, b: float) -> Array:
-	var l := []; for i in 25: var x := lerpf(a, b, i / 24.0); l.append(v + Vector2(cos(x), sin(x)) * r)
-	return l
+	for l: Array in [[ui.titre_f, d.nom, Vector2(92, 4), 48, CREME], [ui.texte_f, "Nouvelle lame" if don_c[0] == "l" else d.fait, Vector2(92, 44), 30, OR]]: for g: Array in [[22, 0.07], [14, 0.11], [7, 0.20]]: don.draw_string_outline(l[0], o + l[2] + Vector2(0, 2), l[1], HORIZONTAL_ALIGNMENT_LEFT, -1, l[3], g[0], Color(0.02, 0.02, 0.025, g[1]))
+	for l: Array in [[ui.titre_f, d.nom, Vector2(92, 4), 48, CREME], [ui.texte_f, "Nouvelle lame" if don_c[0] == "l" else d.fait, Vector2(92, 44), 30, OR]]: pass; don.draw_string(l[0], o + l[2], l[1], HORIZONTAL_ALIGNMENT_LEFT, -1, l[3], l[4])
+# ---- Les objets : modelés, vieillis et éclairés dans l'atelier (atelier/objets.py)
+var _im := {}
 func _icone(ci: CanvasItem, c: String, o: Vector2, k: float) -> void:
-	var acier := Color("cfd5dc"); var bronze := Color("b98a4a"); var arc := _arc
-	match c:
-		"l0": _tr(ci, [Vector2(-40, 46), Vector2(20, -20)], Color("7a4a2c"), 5.0, o, k); _tr(ci, arc.call(Vector2(27, -31), 14.0, PI * 0.72, PI * 2.25), acier, 5.0, o, k); _flam(ci, Vector2(27, -28), 6.0, o, k)
-		"l1": _lame(ci, 7.0, Color("dfe8ee"), Color("ffffff"), Color("3f6d78"), Color("9fc4cc"), o, k)
-		"l2": _lame(ci, 15.0, Color("4a4753"), Color("b9b4c4"), Color("5a3a2a"), Color("8c8794"), o, k)
-		"l3": _lueur(ci, Vector2(18, -16), 34.0, Color("ff6a24"), o, k); _lame(ci, 9.0, Color("3a2a30"), Color("ff8a3c"), Color("8a2c2a"), bronze, o, k)
-		"a0": _tr(ci, arc.call(Vector2(0, -4), 27.0, 0.0, TAU), bronze, 9.0, o, k); _tr(ci, arc.call(Vector2(-1, -5), 29.0, PI * 1.05, PI * 1.6), Color("f0cf86"), 2.0, o, k); _tr(ci, [Vector2(-9, 13), Vector2(8, 32)], Color("d8c49a"), 8.0, o, k); _tr(ci, [Vector2(9, 13), Vector2(-8, 32)], Color("c9b184"), 8.0, o, k); _tr(ci, [Vector2(-8, 32), Vector2(-14, 46)], Color("c9b184"), 6.0, o, k); _tr(ci, [Vector2(8, 32), Vector2(15, 44)], Color("d8c49a"), 6.0, o, k)
-		"a1":
-			var l: Array = arc.call(Vector2(-6, 14), 44.0, -PI * 0.93, -PI * 0.10); var l2: Array = arc.call(Vector2(-8, 22), 38.0, -PI * 0.12, -PI * 0.90); _pl(ci, l + l2, acier, o, k); _tr(ci, [Vector2(-46, 6), Vector2(-36, 34)], Color("6d6a3c"), 7.0, o, k)
-		"a2": _tr(ci, arc.call(Vector2(0, -36), 8.0, 0.0, TAU), bronze, 4.0, o, k); _pl(ci, [Vector2(-4, -27), Vector2(4, -27), Vector2(8, 14), Vector2(-8, 14)], bronze, o, k); _rond(ci, Vector2(0, 26), 17.0, Color("c99a56"), o, k); _rond(ci, Vector2(-5, 20), 5.0, Color("f0cf86"), o, k, false)
-		"a3":
-			_lueur(ci, Vector2(0, -4), 32.0, Color("ff7a3c"), o, k); _pl(ci, [Vector2(-22, 2), Vector2(-10, -14), Vector2(4, -20), Vector2(16, -8), Vector2(24, 2)], Color("8d8790"), o, k)
-			for v: Vector2 in [Vector2(-6, -5), Vector2(7, -9), Vector2(1, 0)]: _rond(ci, v, 3.4, Color("ff9a4a"), o, k, false)
-			_pl(ci, [Vector2(-38, 0), Vector2(38, 0), Vector2(28, 22), Vector2(12, 32), Vector2(-12, 32), Vector2(-28, 22)], Color("55505e"), o, k); _tr(ci, [Vector2(-38, 1), Vector2(38, 1)], Color("9a94a4"), 4.0, o, k)
-		"a4": _pl(ci, [Vector2(-14, -8), Vector2(-4, -13), Vector2(14, -8), Vector2(15, 36), Vector2(-15, 36)], Color("ead9b8"), o, k); _tr(ci, [Vector2(-8, -8), Vector2(-9, 12)], Color("fff4dc"), 4.0, o, k); _pl(ci, [Vector2(-28, 35), Vector2(28, 35), Vector2(20, 44), Vector2(-20, 44)], bronze, o, k); _tr(ci, [Vector2(0, -10), Vector2(1, -18)], Color("3a2420"), 2.0, o, k); _flam(ci, Vector2(1, -28), 11.0, o, k)
-		"a5":
-			var l := []; for i in 29: var x := i * TAU / 28.0; l.append(Vector2(cos(x) * 42.0, sin(x) * 24.0 * (0.55 + 0.45 * absf(sin(x)))))
-			_pl(ci, l.slice(0, 28), Color("8f8a86"), o, k); _rond(ci, Vector2.ZERO, 14.0, Color("e0a24a"), o, k); _rond(ci, Vector2.ZERO, 6.0, Color("2a1a18"), o, k, false); _rond(ci, Vector2(-5, -6), 3.0, Color("fff4dc"), o, k, false); _tr(ci, [Vector2(-34, -20), Vector2(-12, -30), Vector2(14, -30), Vector2(35, -19)], Color("6f8a4a"), 5.0, o, k)
-		"a6":
-			var l := []; for i in 28: var x := i * TAU / 28.0; var y := -cos(x); l.append(Vector2(sin(x) * 27.0 * (0.5 + 0.5 * smoothstep(-1.0, 0.45, y)) * (1.0 if y > -0.93 else 0.2), 8.0 + y * (27.0 if y > 0.0 else 50.0)))
-			_lueur(ci, Vector2(0, 10), 40.0, OR, o, k); _pl(ci, l, Color("e58a2c"), o, k); _rond(ci, Vector2(3, 15), 14.0, Color("f7b04a"), o, k, false); _rond(ci, Vector2(-8, 4), 4.5, Color("fff0c0"), o, k, false)
-		"a7":
-			_pl(ci, [Vector2(-18, -24), Vector2(18, -24), Vector2(28, -10), Vector2(28, 34), Vector2(20, 42), Vector2(-20, 42), Vector2(-28, 34), Vector2(-28, -10)], Color("34505a"), o, k); _pl(ci, [Vector2(-19, -37), Vector2(19, -37), Vector2(19, -25), Vector2(-19, -25)], Color("8a5a34"), o, k)
-			for i in 5: var v: Vector2 = [Vector2(-12, 20), Vector2(10, 28), Vector2(2, 2), Vector2(15, 8), Vector2(-14, -4)][i]; v += Vector2(sin(Time.get_ticks_msec() * 0.0012 + i * 2.0), cos(Time.get_ticks_msec() * 0.0015 + i)) * 3.0; _lueur(ci, v, 13.0, Color("ffe07a"), o, k); _rond(ci, v, 3.4, Color("fff2b0"), o, k, false)
-			_tr(ci, [Vector2(-20, -4), Vector2(-20, 26)], Color("a9ccd2"), 2.5, o, k)
+	if not _im.has(c): _im[c] = load("res://textures/objets/%s.png" % c)
+	var t := 128.0 * k; ci.draw_texture_rect(_im[c], Rect2(o + Vector2(2.0, 5.0) * k - Vector2.ONE * t * 0.5, Vector2.ONE * t), false, Color(0, 0, 0, 0.45)); ci.draw_texture_rect(_im[c], Rect2(o - Vector2.ONE * t * 0.5, Vector2.ONE * t), false)

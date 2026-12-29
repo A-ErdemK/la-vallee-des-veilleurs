@@ -77,7 +77,7 @@ func ambiance() -> Environment:
 	_env.fog_density = 0.6
 	_env.fog_light_color = Color(0.022, 0.032, 0.058)
 	_env.fog_sky_affect = 0.0
-	return _env
+	return Poids.etalonner(_env, "lanterne")
 
 # 0 : tout est éteint, froid ; 1 : les lentilles et les vitres prennent l'or blanc
 func humeur(x: float) -> void:

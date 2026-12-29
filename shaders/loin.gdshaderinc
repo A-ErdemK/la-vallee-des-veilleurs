@@ -8,4 +8,4 @@ vec2 jour(vec3 p, float dy) {
 	vec4 a = textureLod(horizon_t, p.xz / 320.0 + 0.5, 0.0); float r = smoothstep(-0.045, 0.060, astre.w + dy * 0.016 - dot(a.rgb * 2.0, astre.xyz));
 	return vec2(r, max(nuage(p.xz), a.a)); }
 // teinte à appliquer : l'ombre tire vers le violet, la lumière vers l'or. d : de près, les vraies ombres portées prennent le relais
-vec3 eclaire(vec2 j, float d) { float o = 1.0 - (1.0 - force_l.x * (1.0 - j.x) * smoothstep(34.0, 52.0, d)) * (1.0 - force_l.y * (1.0 - j.y)); return mix(mix(vec3(1.0), vec3(1.34, 1.19, 0.94), force_l.z), vec3(0.36, 0.39, 0.64), o); }
+vec3 eclaire(vec2 j, float d) { float o = 1.0 - (1.0 - force_l.x * (1.0 - j.x) * smoothstep(34.0, 52.0, d)) * (1.0 - force_l.y * (1.0 - j.y)); return mix(mix(vec3(1.0), vec3(1.30, 1.18, 0.98), force_l.z), vec3(0.42, 0.46, 0.53), o); }

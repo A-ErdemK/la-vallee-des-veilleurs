@@ -6,7 +6,7 @@ global uniform sampler2D bruit : filter_linear_mipmap, repeat_enable;
 uniform float mourante = 0.0; uniform float eclair = 0.0; uniform float chaleur = 0.0; uniform float feu = 1.0; uniform float rendu = 0.0; uniform float mouille = 0.75; uniform float arme = 0.0; uniform float plein = 0.0; uniform float verre = 0.0; uniform float flamme_y = -0.262; uniform float coeur_y = 1.12; uniform vec4 devant = vec4(0.0);
 // la palette de chacun : par defaut celle du Passeur, noye et sale
 uniform vec3 c_peau = vec3(0.37, 0.375, 0.345); uniform vec3 c_toile_a = vec3(0.20, 0.215, 0.205); uniform vec3 c_toile_b = vec3(0.36, 0.355, 0.32); uniform vec3 c_bois_a = vec3(0.15, 0.115, 0.09); uniform vec3 c_bois_b = vec3(0.33, 0.27, 0.21); uniform vec3 c_corde_a = vec3(0.22, 0.19, 0.14); uniform vec3 c_corde_b = vec3(0.42, 0.37, 0.28); uniform vec3 c_pied = vec3(0.075, 0.066, 0.055); uniform vec3 c_fer_a = vec3(0.17, 0.18, 0.19); uniform vec3 c_fer_b = vec3(0.30, 0.19, 0.12); uniform float bronze = 0.0; uniform float noyade = 1.0;
-uniform vec3 lisere = vec3(0.0);
+uniform vec3 lisere = vec3(0.0); uniform vec3 veine = vec3(0.0); uniform float rage = 0.0;
 uniform vec3 couleur_feu : source_color = vec3(0.42, 0.90, 0.95);
 varying vec3 o; varying vec3 on;
 vec3 S(vec3 c) { return c * c * (c * 0.305306011 + 0.682171111) + c * 0.012522878; }
@@ -62,6 +62,12 @@ void fragment() {
 		vec3 br = mix(vec3(0.045, 0.006, 0.001), vec3(0.62, 0.135, 0.014), ch) + vec3(1.5, 0.72, 0.20) * vif + vec3(0.40, 0.07, 0.008) * pow(1.0 - fa, 2.0);
 		float k = max(smoothstep(0.30, 0.55, COLOR.b), vit), pas = mix(0.42 * smoothstep(0.05, 0.55, cr) * mix(0.35, 1.0, ao), 1.0, smoothstep(0.30, 0.55, COLOR.b)), coeur_ = smoothstep(0.30, 0.06, distance(o, vec3(0.0, coeur_y, 0.22)));
 		EMISSION = mix(EMISSION, br * pas * (0.30 * step(vit, 0.05) + 0.88 * feu) * (1.0 + 2.2 * coeur_), k); ALBEDO = mix(ALBEDO, mix(vec3(0.05, 0.022, 0.012), vec3(0.045, 0.065, 0.062), vit * smoothstep(0.6, 0.1, feu)), k); ROUGHNESS = mix(ROUGHNESS, 0.16, k); METALLIC *= 1.0 - k; SPECULAR = mix(SPECULAR, 0.6, k);
+	}
+	if (rage > 0.01) {                                                        // il s'arme : sa lumière monte par les creux du corps, entre les planches, les plis et les muscles, puis crève la peau par endroits ; quand tout luit, le coup part
+		float ga_ = trig(o + 5.1, n, 3.6), creux_ = smoothstep(0.46, 0.10, cr) * smoothstep(0.42, 0.62, ga_ + 0.26 * rage - 0.06 + 0.22 * (moyen - 0.5)), pouls = 0.80 + 0.20 * sin(TIME * 8.0 - o.y * 6.0);
+		float r1_ = abs(tri(o * vec3(1.0, 0.45, 1.0) + 1.7 + 0.10 * (moyen - 0.5), n, 21.0) - 0.5), fil_ = smoothstep(0.018, 0.002, r1_) * smoothstep(0.52, 0.66, ga_ + 0.10 * rage) * smoothstep(0.35, 0.60, moyen) * mix(0.45, 1.0, plein);
+		float t_ = clamp(creux_ * (0.55 + 0.75 * fin) + fil_, 0.0, 1.3) * rage * pouls * (1.0 - step(0.30, COLOR.b));
+		EMISSION += veine * (t_ * 1.1 + t_ * t_ * 2.6) + vec3(0.55) * dot(veine, vec3(0.33)) * pow(t_, 3.0); ALBEDO *= 1.0 - 0.7 * min(t_, 1.0);
 	}
 	// le contre-jour : un trait sur le contour seul, pris sur la forme lisse et non sur le grain du tissu
 	EMISSION += lisere * pow(1.0 - clamp(dot(lisse_n, VIEW), 0.0, 1.0), 3.0) * smoothstep(-0.25, 0.75, dot(lisse_n, vec3(-0.45, 0.87, -0.2))) * (ALBEDO * 1.5 + 0.03);

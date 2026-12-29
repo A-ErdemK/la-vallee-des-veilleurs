@@ -19,7 +19,7 @@ var eau: ShaderMaterial
 var monts: Array[ShaderMaterial] = []
 var env: Environment
 var vif := 1.18; var grave := 0.0                                         # grave : 1 dans une arène, les couleurs se taisent et les ombres se creusent
-func aggraver(x: float) -> void: grave = x; env.adjustment_saturation = vif * lerpf(1.0, 0.86, x); env.adjustment_contrast = lerpf(1.06, 1.15, x)
+func aggraver(x: float) -> void: grave = x; env.adjustment_saturation = vif * lerpf(1.0, 0.86, x); env.adjustment_contrast = lerpf(1.07, 1.12, x)
 var soleil: DirectionalLight3D
 var cellules: Array[Node3D] = []
 var b1 := FastNoiseLite.new()
@@ -120,7 +120,7 @@ func _c(x: float, z: float, k: int) -> float:
 	return ctrl[(j * N + i) * 4 + k] / 255.0
 
 func _terrain() -> void:
-	var m := shader("sol", {"controle": tex_ctrl}); var q := 32; _peindre(m, "falaise", 0.085); m.set_shader_parameter("terre_p", load("res://textures/peint_terre.png")); m.set_shader_parameter("terre_e", 0.24); roc_sol = m
+	var m := shader("sol", {"controle": tex_ctrl}); var q := 32; _peindre(m, "falaise", 0.085); m.set_shader_parameter("terre_p", load("res://textures/peint_terre.png")); m.set_shader_parameter("terre_e", 0.24); roc_sol = m; m.render_priority = 100
 	for cj in range(0, N - 1, q):
 		for ci in range(0, N - 1, q):
 			var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -166,17 +166,23 @@ const VENT := -0.38                                                       # le v
 func _herbe() -> void:
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var r := RandomNumberGenerator.new(); r.seed = 5; var idx := 0
 	# une touffe : six coups de pinceau couchés du même côté (+x, le sens du vent), du long brin de paille au rejet d'encre qui part à contresens
-	for b: Array in [[-0.16, 0.02, 0.10, 0.74, 0.40, 0.030, 0.95], [-0.10, -0.09, -0.42, 0.58, 0.36, 0.036, 0.62], [-0.05, 0.10, 0.55, 0.50, 0.30, 0.040, 0.55], [0.03, -0.03, -0.12, 0.40, 0.34, 0.044, 0.80], [0.09, 0.06, 1.05, 0.30, 0.20, 0.040, 0.18], [-0.20, -0.05, 2.75, 0.27, 0.12, 0.036, 0.12]]:
+	for b: Array in [[-0.16, 0.02, 0.10, 0.78, 0.40, 0.013, 0.95], [-0.10, -0.09, -0.42, 0.62, 0.36, 0.015, 0.62], [-0.05, 0.10, 0.55, 0.54, 0.30, 0.016, 0.55], [0.03, -0.03, -0.12, 0.44, 0.34, 0.017, 0.80], [0.09, 0.06, 1.05, 0.33, 0.20, 0.016, 0.18], [-0.20, -0.05, 2.75, 0.30, 0.12, 0.015, 0.12],
+		[0.17, -0.14, 0.28, 0.66, 0.30, 0.013, 0.72], [-0.24, 0.16, -0.20, 0.50, 0.26, 0.015, 0.42], [0.14, 0.17, -0.70, 0.46, 0.28, 0.015, 0.66], [0.01, -0.20, 0.80, 0.36, 0.22, 0.016, 0.30], [0.24, 0.02, 0.05, 0.58, 0.44, 0.012, 1.00]]:
 		var d := Vector3(cos(b[2]), 0, sin(b[2])); var pied := Vector3(b[0], 0, b[1]); var c := Vector3(-d.z, 0, d.x) * float(b[5]); st.set_color(Color(b[6], 0, 0))
 		for q in [[0.0, 0.62], [0.52, 1.0]]:                             # le ventre du trait est au milieu, comme une touche appuyée puis relevée
-			for s in [-1.0, 1.0]: st.set_uv(Vector2(s, q[0])); st.set_normal(Vector3.UP); st.add_vertex(pied + d * float(b[4]) * pow(q[0], 1.8) + Vector3.UP * float(b[3]) * (q[0] * 1.24 - 0.24 * q[0] * q[0]) + c * s * q[1])
+			for s in [-1.0, 1.0]: st.set_uv(Vector2(s, q[0])); st.set_normal(Vector3.UP); st.add_vertex(pied + d * float(b[4]) * pow(q[0], 1.8) + Vector3.UP * float(b[3]) * (q[0] * 1.24 - 0.24 * q[0] * q[0]) + c * s * q[1] + Vector3.DOWN * (0.10 if q[0] == 0.0 else 0.0))
 		st.set_uv(Vector2(0, 1)); st.set_normal(Vector3.UP); st.add_vertex(pied + d * float(b[4]) + Vector3.UP * float(b[3]))
 		for k in [0, 1, 2, 1, 3, 2, 2, 3, 4]: st.add_index(idx + k)
 		idx += 5
 	var maille := st.commit(); touffe = maille; var m := shader("herbe", {"relief": tex_relief, "controle": tex_ctrl})
-	for d in [1050, 420]:
-		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = maille; mm.instance_count = d
-		for i in d: mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, VENT + r.randfn(0.0, 0.5)).scaled(Vector3.ONE * r.randf_range(0.8, 1.35)), Vector3(r.randf() * 11.0, 0, r.randf() * 11.0)))
+	st = SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)                # au loin : sept brins d'un seul triangle, un peu plus larges ; quatre fois moins de points à calculer
+	for b: Array in [[-0.16, 0.02, 0.10, 0.78, 0.40, 0.026, 0.95], [-0.10, -0.09, -0.42, 0.62, 0.36, 0.029, 0.62], [0.17, -0.14, 0.28, 0.66, 0.30, 0.026, 0.72], [0.03, -0.03, -0.12, 0.48, 0.34, 0.032, 0.80], [-0.24, 0.16, -0.20, 0.50, 0.26, 0.029, 0.42], [0.24, 0.10, 0.05, 0.58, 0.44, 0.025, 1.00], [0.02, 0.19, 0.60, 0.42, 0.24, 0.031, 0.20]]:
+		var d := Vector3(cos(b[2]), 0, sin(b[2])); var pied := Vector3(b[0], 0, b[1]); var c := Vector3(-d.z, 0, d.x) * float(b[5]); st.set_color(Color(b[6], 0, 0)); st.set_normal(Vector3.UP)
+		for q: Array in [[-1.0, 0.0, pied - c + Vector3.DOWN * 0.1], [1.0, 0.0, pied + c + Vector3.DOWN * 0.1], [0.0, 1.0, pied + d * float(b[4]) + Vector3.UP * float(b[3])]]: st.set_uv(Vector2(q[0], q[1])); st.add_vertex(q[2])
+	var loin := st.commit()
+	for d: Array in [[720, maille], [440, loin]]:
+		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = d[1]; mm.instance_count = d[0]
+		for i in int(d[0]): mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, VENT + r.randfn(0.0, 0.5)).scaled(Vector3.ONE * r.randf_range(0.8, 1.35)), Vector3(r.randf() * 11.0, 0, r.randf() * 11.0)))
 		_mm.append(mm)
 	for i in 81:
 		var g := MultiMeshInstance3D.new(); g.material_override = m; g.cast_shadow = 0; g.custom_aabb = AABB(Vector3(-1, -60, -1), Vector3(13, 160, 13)); g.multimesh = _mm[0]; add_child(g); cellules.append(g)
@@ -188,7 +194,7 @@ func suivre(p: Vector3) -> void:                                      # l'herbe 
 		var ix := i % 9; var iz := i / 9; var x := cx + posmod(ix - cx, 9); var z := cz + posmod(iz - cz, 9); var q := Vector3(x * 11.0, 0, z * 11.0); var g := cellules[i] as MultiMeshInstance3D
 		if g.position != q:
 			g.position = q; var h := hauteur(q.x + 5.5, q.z + 5.5); g.custom_aabb = AABB(Vector3(-1, h - 9, -1), Vector3(13, 19, 13)); g.reset_physics_interpolation()
-		var dd := Vector2(q.x + 5.5 - p.x, q.z + 5.5 - p.z).length(); var v := _mm[0 if dd < 21.0 else 1]
+		var dd := Vector2(q.x + 5.5 - p.x, q.z + 5.5 - p.z).length(); var v := _mm[0 if dd < 17.0 else 1]
 		if g.multimesh != v: g.multimesh = v
 		g.visible = dd < 50.0
 
@@ -199,11 +205,11 @@ func _matieres() -> void:
 		"Ecorce_doree": shader("matiere", {"mousse": 0.4}),
 		"Ecorce_crosse": shader("matiere", {"mousse": 0.3}),
 		"Ecorce_morte": shader("matiere", {"mousse": 0.2}),
-		"Feuille_Chapeaux": shader("feuille", {"forme": load("res://modeles/flore/feuille_chapeaux.res"), "bas": Color("4b5a2a"), "haut": Color("d6ab38"), "autre": Color("de7a2c"), "cime": 6.0, "loin": 38.0}),
-		"Feuille_Capuche": shader("feuille", {"forme": load("res://modeles/flore/feuille_capuche.res"), "bas": Color("17403f"), "haut": Color("4a8a68"), "autre": Color("7f9c50"), "cime": 9.5, "souple": 0.05, "loin": 38.0}),
-		"Feuille_Crosse": shader("feuille", {"forme": load("res://modeles/flore/feuille_crosse.res"), "bas": Color("8e2a30"), "haut": Color("e25a30"), "autre": Color("ee8a34"), "cime": 10.0, "loin": 58.0}),
-		"Feuille_Buisson": shader("feuille", {"forme": load("res://modeles/flore/feuille_buisson.res"), "bas": Color("34502c"), "haut": Color("8f9a3f"), "autre": Color("c98a3a"), "cime": 1.6, "loin": 26.0}),
-		"roche": shader("statue", {"ouvre": false, "encre": true, "clair": Color("c9a08a"), "fonce": Color("6a5260"), "seuil": 0.78}),
+		"Feuille_Chapeaux": shader("feuille", {"forme": load("res://modeles/flore/feuille_chapeaux.res"), "bas": Color("3b4028"), "haut": Color("94803e"), "autre": Color("93602f"), "cime": 6.0, "loin": 38.0}),
+		"Feuille_Capuche": shader("feuille", {"forme": load("res://modeles/flore/feuille_capuche.res"), "bas": Color("18292a"), "haut": Color("445c4c"), "autre": Color("5c6646"), "cime": 9.5, "souple": 0.05, "loin": 38.0}),
+		"Feuille_Crosse": shader("feuille", {"forme": load("res://modeles/flore/feuille_crosse.res"), "bas": Color("4a1a1a"), "haut": Color("9c3a24"), "autre": Color("a65c30"), "cime": 10.0, "loin": 58.0}),
+		"Feuille_Buisson": shader("feuille", {"forme": load("res://modeles/flore/feuille_buisson.res"), "bas": Color("2a3626"), "haut": Color("666a3c"), "autre": Color("87643a"), "cime": 1.6, "loin": 26.0}),
+		"roche": shader("statue", {"ouvre": false, "encre": true, "clair": Color("a09a8c"), "fonce": Color("4e4e50"), "seuil": 0.74}),
 		"Rocks": shader("matiere", {"mousse": 0.85}),
 		"PathRocks": shader("matiere", {"mousse": 0.35}),
 		"Herbier": shader("herbier"),
@@ -312,7 +318,7 @@ func _foret() -> void:
 		pris.append(p); var pin := h > 15.0 or hasard.randf() < 0.42; var e := hasard.randf_range(0.8, 1.35)
 		var na := ("Capuche_%d" % hasard.randi_range(1, 5)) if pin else ("Chapeaux_%d" % hasard.randi_range(1, 5)); var ra := hasard.randf() * TAU
 		if _c(x, z, 3) > 0.3 and pris.size() % 12 != 0: continue                # un champ reste ouvert, avec un arbre seul de loin en loin
-		arbre(na, Vector3(x, h - 0.15, z), ra, e)
+		arbre(na, Vector3(x, h - (0.50 if pin else 0.28), z), ra, e)
 		troncs.append(Vector3(x, h, z))
 		if pin: sapins.append(Vector3(x, h, z))
 		bloc(fut, Transform3D(Basis(), Vector3(x, h + 2.5, z)))
@@ -530,7 +536,7 @@ func _ciel() -> void:
 	env = Environment.new(); env.background_mode = Environment.BG_COLOR; env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX; env.glow_enabled = true; env.glow_intensity = 0.55; env.glow_bloom = 0.03; env.glow_hdr_threshold = 1.0
 	env.fog_enabled = true; env.fog_mode = Environment.FOG_MODE_DEPTH; env.fog_depth_begin = 25.0; env.fog_depth_end = 420.0; env.fog_depth_curve = 0.9; env.fog_height = 9.0; env.fog_height_density = 0.018; env.fog_sun_scatter = 0.25
-	env.adjustment_enabled = true; env.adjustment_saturation = 1.18; env.adjustment_contrast = 1.06
+	Poids.etalonner(env, "vallee")
 	var we := WorldEnvironment.new(); we.environment = env; add_child(we)
 	soleil = DirectionalLight3D.new(); soleil.shadow_enabled = true; soleil.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL; soleil.directional_shadow_max_distance = 52.0; soleil.directional_shadow_fade_start = 0.75; soleil.shadow_blur = 1.4; soleil.light_angular_distance = 0.0; add_child(soleil)
 	regler(0.0)
@@ -541,27 +547,27 @@ var aube := false                                                       # après
 func regler(t: float) -> void:
 	var g := func(cols: Array) -> Color:
 		var u := clampf(t, 0, 1) * (cols.size() - 1); var i := mini(int(u), cols.size() - 2); return Color(cols[i]).lerp(Color(cols[i + 1]), u - i)
-	var hz: Color = g.call(["ffcf8f", "ff9e6e", "d96a78", "4f5c96", "2b4274"]); var mi: Color = g.call(["efb48c", "d98a8c", "8d5c93", "32437f", "18295a"]); var ze: Color = g.call(["6f9fb8", "6a7fb0", "443f82", "161f52", "0a1236"])
-	if aube: hz = g.call(["ffd79c", "ffb48e", "e08f98", "56629c", "2b4274"]); mi = g.call(["c4d8dc", "e8aeac", "a877a4", "384985", "18295a"]); ze = g.call(["5ba2c8", "7394c8", "555a9e", "1a2659", "0a1236"])
+	var hz: Color = g.call(["d8bf92", "bd9f7c", "7f7872", "3f4d61", "26364a"]); var mi: Color = g.call(["8d938c", "7b7873", "50535c", "27343f", "152230"]); var ze: Color = g.call(["4d5c60", "3f484e", "272e38", "111a24", "080e16"])
+	if aube: hz = g.call(["f3d7a4", "e0b48c", "a88a80", "47566c", "26364a"]); mi = g.call(["a9b6b4", "a89e98", "6f7078", "2d3b48", "152230"]); ze = g.call(["5b7d8c", "5c6f7c", "3a4452", "141e2a", "080e16"])
 	var ang := deg_to_rad(lerpf(17.0, 4.0, clampf(t / 0.6, 0, 1))); var dir := Vector3(-0.62 * cos(ang), sin(ang), -0.78 * cos(ang)); if aube: dir = Vector3(-dir.x, dir.y, -dir.z)
 	var dl := dir
 	var nuit := smoothstep(0.6, 0.85, t)
 	if t > 0.68: dl = Vector3(0.35, 0.62, -0.72)
 	RenderingServer.global_shader_parameter_set("heure", t)
-	ciel.set_shader_parameter("horizon", hz); ciel.set_shader_parameter("milieu", mi); ciel.set_shader_parameter("zenith", ze); ciel.set_shader_parameter("lueur", Color("ffb060")); ciel.set_shader_parameter("soleil", dir); ciel.set_shader_parameter("halo", g.call(["ffe0b0", "ffd2a4", "ffb8a0", "8fa6dc", "6f8fd0"])); ciel.set_shader_parameter("halo_f", 0.30 + 0.55 * smoothstep(0.1, 0.5, t)); ciel.set_shader_parameter("tour", sommet if sommet != Vector3.ZERO else Vector3(0, 66, -124))
+	ciel.set_shader_parameter("horizon", hz); ciel.set_shader_parameter("milieu", mi); ciel.set_shader_parameter("zenith", ze); ciel.set_shader_parameter("lueur", Color("e6a868")); ciel.set_shader_parameter("soleil", dir); ciel.set_shader_parameter("halo", g.call(["e9d3a8", "d8b48c", "a58c80", "6c7f94", "56697e"])); ciel.set_shader_parameter("halo_f", 0.30 + 0.55 * smoothstep(0.1, 0.5, t)); ciel.set_shader_parameter("tour", sommet if sommet != Vector3.ZERO else Vector3(0, 66, -124))
 	if eau: eau.set_shader_parameter("horizon", hz); eau.set_shader_parameter("zenith", ze.lerp(mi, 0.4))
 	# chaque plan est plus pâle que celui de devant, jamais plus que le ciel derrière lui ; la nuit aussi
-	var cl := hz.lerp(Color("ffe2bc"), 0.45 * (1.0 - nuit)); var fo := mi.lerp(ze, 0.55).lerp(Color("6d7fae"), 0.55 * (1.0 - nuit))
-	for k in monts.size(): _mont(monts[k], hz.lerp(mi, 0.25 + k * 0.10), fo.lerp(hz, [0.10, 0.26, 0.42][k] + 0.12 * nuit).darkened([0.24, 0.14, 0.05][k] * (1.0 - nuit)), cl, dl)
+	var cl := hz.lerp(Color("d9ccb0"), 0.45 * (1.0 - nuit)); var fo := mi.lerp(ze, 0.55).lerp(Color("515c62"), 0.55 * (1.0 - nuit))
+	for k in monts.size(): _mont(monts[k], hz.lerp(mi, 0.46 - k * 0.16), fo.lerp(hz, [0.12, 0.46, 0.66][k] + 0.12 * nuit).darkened([0.24, 0.14, 0.05][k] * (1.0 - nuit)), cl, dl)
 	for x in pics:                                                      # le grand mont, à droite de la tour, recule d'un cran le jour : un seul maître dans l'image
-		var re := 0.30 * (1.0 - nuit) if x == pics[0] else 0.0; _mont(x, hz.lerp(mi, 0.40), fo.lerp(hz, 0.34 + 0.10 * nuit + re).lerp(Color("5f7cc0"), 0.30 * nuit).darkened(0.08 * (1.0 - nuit)), cl.lerp(Color("ffd9b0"), 0.4 * (1.0 - nuit)).lerp(hz, re), dl)
-	for x in piles: _mont(x, hz.lerp(mi, 0.30), fo.lerp(Color("b0707a"), 0.45 * (1.0 - nuit)).lerp(hz, 0.24).darkened(0.05 * (1.0 - nuit)), cl, dl)
+		var re := 0.30 * (1.0 - nuit) if x == pics[0] else 0.0; _mont(x, hz.lerp(mi, 0.12), fo.lerp(hz, minf(0.9, 0.62 - 0.18 * nuit + re * 0.6)).lerp(Color("44586e"), 0.30 * nuit).darkened(0.08 * (1.0 - nuit)), cl.lerp(Color("dcc8a4"), 0.4 * (1.0 - nuit)).lerp(hz, re), dl)
+	for x in piles: _mont(x, hz.lerp(mi, 0.30), fo.lerp(Color("6e6660"), 0.45 * (1.0 - nuit)).lerp(hz, 0.24).darkened(0.05 * (1.0 - nuit)), cl, dl)
 	if mer: for x in ["pied", "soleil", "clair", "crete"]: mer.set_shader_parameter(x, monts[1].get_shader_parameter(x))
 	var fs := 1.0 - smoothstep(0.52, 0.66, t); _astre = [Vector4(0, 0, 1, 0.77) if t > 0.68 else Vector4(0.0 if aube else 1.0, 1.0 if aube else 0.0, 0, tan(ang)), Vector4(0.86 * fs + 0.45 * nuit, 0.62 * fs + 0.42 * nuit, fs, 0)]
 	for x in eclaires: x.set_shader_parameter("astre", _astre[0]); x.set_shader_parameter("force_l", _astre[1])
-	soleil.look_at_from_position(dl * 10.0, Vector3.ZERO); soleil.light_color = Color(g.call(["ffc98a", "ff9f62", "ff7f5c", "8fa6ff", "9db4ff"])); soleil.light_energy = lerpf(2.45, 1.45, clampf(t / 0.6, 0, 1)) * (1.0 - smoothstep(0.55, 0.68, t)) + 0.80 * nuit
-	env.background_color = hz; env.ambient_light_color = g.call(["a9b4d6", "a496c8", "7f74bd", "5566b4", "4c62b0"]); env.ambient_light_energy = lerpf(0.64, 0.52, t); vif = lerpf(1.28, 1.18, clampf(t / 0.6, 0, 1)); aggraver(grave)
-	env.fog_light_color = g.call(["b59fae", "b57f95", "8a5a92", "3d4b88", "243a6b"]) if not aube else g.call(["b2b4c8", "bd95a8", "8c6c9e", "434f8c", "243a6b"]); env.fog_sun_scatter = lerpf(0.24, 0.20, nuit);      # l'air est mauve et frais ; vers le soleil il devient or
+	soleil.look_at_from_position(dl * 10.0, Vector3.ZERO); soleil.light_color = Color(g.call(["ffd6a2", "ecb88c", "c8a08a", "8ea8cc", "a2bcdc"])); soleil.light_energy = lerpf(2.45, 1.45, clampf(t / 0.6, 0, 1)) * (1.0 - smoothstep(0.55, 0.68, t)) + 0.80 * nuit
+	env.background_color = hz; env.ambient_light_color = g.call(["8c9aa2", "828c94", "68727e", "4a5e76", "42566e"]); env.ambient_light_energy = lerpf(1.10, 1.48, t); vif = 1.0; aggraver(grave)
+	env.fog_light_color = g.call(["a19c90", "8f837a", "605f64", "35444f", "20303e"]) if not aube else g.call(["bcbdb4", "b0a297", "7c7a80", "3c4a5c", "20303e"]); env.fog_sun_scatter = lerpf(0.24, 0.20, nuit);      # l'air est mauve et frais ; vers le soleil il devient or
 	env.fog_light_energy = lerpf(0.95, 0.8, t) + 0.35 * nuit; env.fog_height = lerpf(9.0, 13.0, nuit); env.fog_height_density = lerpf(0.018, 0.042, smoothstep(0.35, 0.9, t)); env.fog_density = 0.72 if not aube else lerpf(0.44, 0.72, smoothstep(0.2, 0.8, t))
 	var br := env.fog_light_color.srgb_to_linear() * env.fog_light_energy; for x in hauts: x.set_shader_parameter("brume", Vector4(br.r, br.g, br.b, lerpf(0.62, 0.50, nuit)))
 	var jr := 1.0 - smoothstep(0.05, 0.40, t); if halo_tour: halo_tour.set_shader_parameter("halo", hz.lerp(Color("ffe2b4"), 0.30 + 0.35 * jr) * (1.0 + 0.10 * jr)); halo_tour.set_shader_parameter("force", lerpf(0.50, 0.84, jr) * (1.0 - 0.75 * nuit))

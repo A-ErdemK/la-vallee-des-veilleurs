@@ -12,7 +12,7 @@ func _batir() -> void:
 func rayon() -> float: return greve.RAYON
 func _lieu(o: bool) -> void:                                               # un monde à la fois : l'autre ne coûte rien
 	dedans = o; m.visible = not o; RenderingServer.global_shader_parameter_set("ailleurs", 1.0 if o else 0.0); RenderingServer.global_shader_parameter_set("froid", 0.0); if greve: greve.visible = o; greve.process_mode = Node.PROCESS_MODE_INHERIT if o else Node.PROCESS_MODE_DISABLED
-	we.environment = greve.ambiance() if o else env_val; m.ailleurs = OU.y if o else 0.0; jeu.ui.voile.color = Color(Color("08090a") if o else Color("120e18"), jeu.ui.voile.color.a); if greve and greve.soleil: greve.soleil.visible = o
+	we.environment = greve.ambiance() if o else env_val; m.ailleurs = OU.y if o else 0.0; jeu.ui.voile.color = Color(Color("08090a") if o else Color("0b0a0a"), jeu.ui.voile.color.a); if greve and greve.soleil: greve.soleil.visible = o
 	jeu.ui.chez_un_gardien(o); _eclairer(o)
 	for x: Node in jeu.get_children(): if x is Node3D and x not in [m, j, combat, jeu.cine] and x.has_method("get_class"): _taire(x as Node3D, o)
 # ---- Deux lumières de plateau, qui ne touchent que les acteurs : une froide de côté sur le géant, une chaude dans le dos du héros

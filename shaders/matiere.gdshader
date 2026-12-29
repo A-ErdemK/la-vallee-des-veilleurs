@@ -12,7 +12,7 @@ void fragment() {
 		ivec2 b = ivec2(FRAGCOORD.xy) % 4; float s = float((b.x * 5 + b.y * 9 + (b.x ^ b.y) * 3) % 16) / 16.0; if (v * 0.93 > s + 0.02) discard;
 	}
 	vec3 n = normalize(wn); float tache = fbm(vec2(w.x + w.z * 0.7, w.y - w.z * 0.3) * 0.7);
-	vec3 c = trois_faces(peint, w, n, peint_e) * peint_t * (0.82 + tache * 0.36);
+	vec3 c = trois_faces(peint, w, n, peint_e) * peint_t * (0.82 + tache * 0.36); c = mix(vec3(dot(c, vec3(0.3, 0.6, 0.1))) * vec3(1.05, 1.0, 0.92), c, 0.46);
 	c = mix(c, L(vec3(0.40, 0.46, 0.22)) * (0.7 + tache * 0.7), smoothstep(0.45, 0.75, n.y * 0.75 + tache * 0.55) * mousse);
 	c *= lj * mix(vec3(1.0), vec3(0.50, 0.40, 0.52), detache * smoothstep(50.0, 190.0, distance(w, CAMERA_POSITION_WORLD)) * (1.0 - 0.6 * heure)); ALBEDO = c; ROUGHNESS = 1.0; EMISSION = c * L(vec3(1.0, 0.55, 0.2)) * (f.x * 1.0 + f.y * 0.22);
 	if (brume.a > 0.0) { float kb = brume.a * mix(1.0, 0.22, smoothstep(44.0, 82.0, w.y)) * smoothstep(40.0, 190.0, distance(w, CAMERA_POSITION_WORLD)); ALBEDO *= 1.0 - kb; EMISSION = EMISSION * (1.0 - kb) + brume.rgb * kb; }      // la tour sort de la brume : le pied s'y noie, la tête reste nette (son brouillard à elle, réglé par monde.regler)

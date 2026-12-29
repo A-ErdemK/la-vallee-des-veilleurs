@@ -68,7 +68,7 @@ func ambiance() -> Environment:
 	_env.fog_density = 0.85
 	_env.fog_light_color = Color(0.33, 0.39, 0.50)
 	_env.fog_sky_affect = 0.0
-	return _env
+	return Poids.etalonner(_env, "fonderie")
 
 # 0 : jour de cendre ; 1 : le sol chauffe, les rigoles rougeoient, le ciel noircit, la cendre porte des braises
 func humeur(x: float) -> void:

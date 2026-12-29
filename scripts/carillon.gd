@@ -98,7 +98,7 @@ func _armer(dt: float) -> void:
 	var a := String(ap.current_animation); var l: Array = arme_dirs.get(a, []); if l.is_empty(): return
 	var p: Array = l[clampi(int(ap.current_animation_position * 60.0), 0, l.size() - 1)]; if p.size() < 7: return
 	al_l = al_l.slerp(Vector3(p[4], p[5], p[6]).normalized(), 1.0 - exp(-40.0 * maxf(dt, 0.001))).normalized()
-	var ax := (Basis(Vector3.UP, cap + tors) * al_l).normalized(); var av := Basis(Vector3.UP, cap + tors) * Vector3.BACK; var bz := (av - ax * av.dot(ax)).normalized(); main_g.global_transform = Transform3D(Basis(ax.cross(bz), ax, bz) * Basis.from_scale(Vector3.ONE * K), _main("hand_l") - ax * 0.06 * K)
+	var ax := (Basis(Vector3.UP, cap + tors) * (poids.tordu * al_l)).normalized(); var av := Basis(Vector3.UP, cap + tors) * Vector3.BACK; var bz := (av - ax * av.dot(ax)).normalized(); main_g.global_transform = Transform3D(Basis(ax.cross(bz), ax, bz) * Basis.from_scale(Vector3.ONE * K), _main("hand_l") - ax * 0.06 * K)
 # ---- La cloche se fend ; dedans, il y avait quelqu'un
 func _eclater() -> void:
 	_voir_coque(false); PHRASES = SANS_ROBE.duplicate(); recentes.clear(); var so: Node = combat.jeu.so; so.jouer("masque", 1.2, 0.6, 0.0); so.jouer("craque", 1.2, 0.7, 0.0); so.jouer("glas", 1.0, 0.7, 0.0); so.jouer("dong", 1.2, 0.45, 0.0); j.secousse = maxf(j.secousse, 1.1); Touches.vibrer(0.8, 1.0, 0.5); combat._geler(0.16); j.coup = 1.0

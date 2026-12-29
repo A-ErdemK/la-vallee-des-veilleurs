@@ -59,7 +59,7 @@ func _fixer(dt: float, ici: bool) -> void:
 	vise_a = move_toward(vise_a, 1.0 if j.vise and ici and get_viewport().get_camera_3d() == j.cam else 0.0, dt * 8.0); viseur.visible = vise_a > 0.0; if viseur.visible: viseur.queue_redraw()
 func _dessiner_viseur() -> void:                                           # un point clair dans une goutte sombre : visible sur la neige comme dans la nuit
 	if j.vise == null or j.cam.is_position_behind(j.vise.milieu()): return
-	var p := j.cam.unproject_position(j.vise.milieu()); viseur.draw_circle(p, 8.5, Color(0.07, 0.04, 0.10, 0.45 * vise_a), true, -1.0, true); viseur.draw_circle(p, 4.6, Color(1.0, 0.95, 0.82, 0.95 * vise_a), true, -1.0, true)
+	var p := j.cam.unproject_position(j.vise.milieu()); viseur.draw_circle(p, 8.5, Color(0.03, 0.028, 0.026, 0.45 * vise_a), true, -1.0, true); viseur.draw_circle(p, 4.6, Color(1.0, 0.95, 0.82, 0.95 * vise_a), true, -1.0, true)
 func _trouver(centre: Vector3, r0: float, a0: float, i: int) -> Vector3:        # une place au sol, dégagée, visible du veilleur
 	var a: float = a0 + [0.9, -0.9, 1.7, -1.7, 2.5, -2.5, 0.4, -0.4, 3.1, 1.3][i % 10] + (i / 10) * 0.17; var p := centre + Vector3(sin(a), 0, cos(a)) * (r0 + (i / 10) * 1.1); var s := j._rayon(p + Vector3.UP * 3.5, p + Vector3.DOWN * 5.0, 1)
 	if not s or (s.position as Vector3).y < Monde.MER + 0.1 or (s.normal as Vector3).y < 0.75 or absf(s.position.y - j.global_position.y) > 1.5 or (s.position as Vector3).distance_to(j.global_position) < 3.4: return Vector3.INF
@@ -347,7 +347,7 @@ func _arc(n: int) -> void:
 				28: var a := lerpf(2.9, -0.42, u); p = Vector3(-0.10 + 0.16 * u + 0.12 * k, 1.15 + sin(a) * ray * 1.15, 0.35 + cos(a) * ray * 1.15)
 				3: var a := lerpf(2.7, -0.42, u); p = Vector3(-0.10 + 0.16 * u + 0.12 * k, 1.05 + sin(a) * ray, 0.25 + cos(a) * ray)
 			l[k].append(o + b * p)
-	TraitFeu.peindre(self, m, l[0], o + Vector3.UP * (1.0 if n != 2 else 1.2), oeil, {21: 0.42, 25: 1.1, 27: 2.0, 28: 2.0}.get(n, 1.30 if n < 3 or n > 20 else 1.60), 0.05, 0.04, 0.22 if n < 27 else 0.34, 0.15)
+	var tf := TraitFeu.peindre(self, m, l[0], o + Vector3.UP * (1.0 if n != 2 else 1.2), oeil, {21: 0.50, 25: 1.4, 27: 2.3, 28: 2.3}.get(n, 1.65 if n < 3 or n > 20 else 1.95), 0.05, 0.07, 0.30 if n < 27 else 0.40, 0.15); (tf.material_override as ShaderMaterial).set_shader_parameter("plein", 1.0)
 var fau: Array[Vector4] = [Vector4(0, 0, 0, 99), Vector4(0, 0, 0, 99)]; var fau_i := 0
 func _jet_sens(n: int, v: Vector3) -> Vector3:                              # la giclée suit la lame : à gauche, à droite, ou vers le haut
 	var c := Vector3.UP.cross(v); return (v * 0.55 + {1: c, 2: -c + Vector3.UP * 0.6, 3: v + Vector3.UP * 0.3, 5: c, 6: c, 22: c + Vector3.UP * 0.6, 23: c, 25: -c, 26: -c, 27: c + Vector3.UP * 0.2}.get(n, v)).normalized()

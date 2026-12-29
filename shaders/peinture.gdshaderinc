@@ -10,4 +10,4 @@ void light() {
 	if (ailleurs > 0.0) { vec3 h = normalize(LIGHT + VIEW); SPECULAR_LIGHT += LIGHT_COLOR * ATTENUATION * pow(max(dot(NORMAL, h), 0.0), 34.0) * (0.4 + 0.6 * touche) * 0.022 * ailleurs; }
 }
 // ombre peinte : le dessous tire vers le violet, le dessus vers l'or
-vec3 volume(vec3 c, float haut) { float g = dot(c, vec3(0.30, 0.59, 0.11)); c = mix(c, mix(vec3(g), c, 0.50) * mix(0.44, 0.62, touche), ailleurs); vec3 om = mix(vec3(0.42, 0.36, 0.60), vec3(0.30, 0.33, 0.35), ailleurs); return c * mix(om, vec3(1.16, 1.08, 0.94), smoothstep(0.08, 0.92, haut * 0.5 + 0.5 + (touche - 0.5) * 0.35)); }
+vec3 volume(vec3 c, float haut) { float g = dot(c, vec3(0.30, 0.59, 0.11)); c = mix(c, mix(vec3(g), c, 0.50) * mix(0.44, 0.62, touche), ailleurs); vec3 om = mix(vec3(0.34, 0.35, 0.42), vec3(0.30, 0.33, 0.35), ailleurs); return c * mix(om, vec3(1.16, 1.08, 0.94), smoothstep(0.08, 0.92, haut * 0.5 + 0.5 + (touche - 0.5) * 0.35)); }

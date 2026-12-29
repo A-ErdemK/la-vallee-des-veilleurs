@@ -65,7 +65,7 @@ func ambiance() -> Environment:
 	_env.fog_light_color = Color(0.27, 0.32, 0.29)
 	_env.fog_density = 0.004
 	_env.fog_sky_affect = 0.0
-	return _env
+	return Poids.etalonner(_env, "greve")
 
 func batir() -> void:
 	ambiance()

@@ -377,8 +377,8 @@ func _image(dt: float) -> void:                                          # réso
 	if n_gpu >= 50 or n_gpu >= 12 and t_gpu / n_gpu > 15.0 and etat == "jeu" and combat.actif():                      # en combat, un pic n'attend pas : on allège tout de suite, on ne remonte que sans se presser
 		var g := t_gpu / n_gpu; var long := n_gpu >= 50; t_gpu = 0.0; n_gpu = 0; var e := echelle
 		var pe := minf(1.0, 1080.0 / maxf(1.0, float(get_window().size.y)))      # sur un très grand écran, la même finesse demande une part plus petite
-		if g > 13.2: e = minf(echelle, maxf((0.6 if g < 14.2 else 0.5) * pe, echelle - (0.15 if g > 16.0 else 0.05)))
-		elif g < 10.8: e = minf(1.0, echelle + 0.05)
+		if g > 14.2: e = minf(echelle, maxf((0.7 if g < 15.4 else (0.6 if g < 17.5 else 0.5)) * pe, echelle - (0.15 if g > 16.0 else 0.05)))
+		elif g < 11.8: e = minf(1.0, echelle + 0.05)
 		if not long: pass
 		elif echelle <= 0.51 * pe and g > 14.2: peine += 1
 		elif g < 7.5 or (echelle >= 0.9 * pe and g < 12.0): peine -= 1
@@ -395,7 +395,7 @@ func _qualite() -> void:
 	if lod0 < 0.0: lod0 = get_viewport().mesh_lod_threshold; mode0 = get_viewport().scaling_3d_mode
 	if allege > 0: _alleger(0)
 	var n: Array = NIVEAUX[opt["qualite"]]; if n[1] > 0.0: echelle = n[1]
-	else: echelle = 0.8
+	else: echelle = 0.85
 	get_viewport().scaling_3d_scale = echelle; ui.regl["qualite"].text = String(n[0]).capitalize()
 var clos := false                                                         # la scène va être refaite : une attente qui se réveille encore n'a plus le droit d'écrire
 func _relancer() -> void:

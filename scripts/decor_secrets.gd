@@ -7,7 +7,7 @@ var m: Monde
 func batir(m_: Monde) -> void:
 	m = m_; for q in NUS: _user(q[0], q[1])
 	m.tex_ctrl.update(Image.create_from_data(Monde.N, Monde.N, false, Image.FORMAT_RGBA8, m.ctrl))
-	m.mats["secret"] = m.shader("statue", {"ouvre": false, "seuil": 0.74}); m.mats["paroi"] = m.shader("statue", {"ouvre": false, "encre": true, "clair": Color("e2c6a6"), "fonce": Color("9a8088"), "mousse": 0.8, "seuil": 0.80})
+	m.mats["secret"] = m.shader("statue", {"ouvre": false, "seuil": 0.74}); m.mats["paroi"] = m.shader("statue", {"ouvre": false, "encre": true, "clair": Color("a8a294"), "fonce": Color("545456"), "mousse": 0.8, "seuil": 0.80})
 	_banc(); _mains(); _marche()
 func _user(c: Vector2, r: float) -> void:                                 # le sol foulé, là où quelqu'un est venu longtemps
 	var n: int = Monde.N; var i0 := int((c.x / Monde.TAILLE + 0.5) * (n - 1)); var j0 := int((c.y / Monde.TAILLE + 0.5) * (n - 1)); var e := ceili(r / Monde.PAS) + 1

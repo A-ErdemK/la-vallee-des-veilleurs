@@ -95,6 +95,9 @@ void vertex() {
 	vec2 om = p.xz - boss_p.xz; float al = dot(om, -normalize(SOLEIL.xz)); float la = abs(om.x * SOLEIL.z - om.y * SOLEIL.x);
 	float ombre = smoothstep(1.7, 0.5, la) * smoothstep(-0.6, 0.4, al) * smoothstep(13.0, 6.0, al);
 	c *= 1.0 - 0.50 * ombre * (1.0 - 0.6 * humeur);
+	// le regard : le premier plan reste dans l'ombre, le combat est au clair, le lointain retombe
+	c *= mix(0.13, 1.0, smoothstep(2.0, 8.5, dc)) * mix(1.0, 0.62, smoothstep(16.0, 40.0, dc));
+	c = c / (1.0 + 0.85 * max(c.r, max(c.g, c.b)));                              // les épis ne brûlent plus au blanc
 	teinte = c * lumiere(pied.xz);
 }
 void fragment() { ALBEDO = teinte; }

@@ -51,21 +51,25 @@ func preparer(c: Node, i: int) -> void:
 		pieces[n] = mi; mi.layers = 1 | 1 << 10
 	for x: Node3D in [rame, fanal]: add_child(x); x.top_level = true
 	feu = OmniLight3D.new(); feu.light_color = Color("b4d8d6"); feu.omni_range = 5.0; feu.omni_attenuation = 1.9; feu.light_energy = 0.0; feu.shadow_enabled = false; fanal.add_child(feu); feu.position = Vector3(0, -0.22, 0)
-	_sillons()
+	_sillons(); poids = Poids.new(); add_child(poids); poids.preparer(self)
 	var qc := QuadMesh.new(); qc.size = Vector2(5.0, 5.0); qc.orientation = PlaneMesh.FACE_Y; m_cerne = mo.shader("cerne", {"t": 0.0}); cerne = MeshInstance3D.new(); cerne.mesh = qc; cerne.material_override = m_cerne; cerne.cast_shadow = 0; cerne.visible = false; add_child(cerne); cerne.top_level = true
 	hampe = Node3D.new(); add_child(hampe); hampe.top_level = true; ma = ShaderMaterial.new(); mb = ma; mc = ma; mk = ma
 	masque = MeshInstance3D.new(); add_child(masque); masque.visible = false; fumee = GPUParticles3D.new(); fumee.emitting = false; add_child(fumee); or_ = _nuee(mo.shader("trainee_luret"), 60, 2.6, Vector3(1.0, 1.6, 0.9), Vector2(0.4, 1.7), 0.5, Vector2(0.06, 0.20)); or_.position.y = 2.4
 	var q2 := QuadMesh.new(); q2.size = Vector2(1.6, 1.6); ml = mo.shader("lueur", {"teinte": Color("7fe6ef"), "force": 0.0}); lueur = MeshInstance3D.new(); lueur.mesh = q2; lueur.material_override = ml; lueur.cast_shadow = 0; lueur.visible = false; add_child(lueur); lueur.top_level = true
 # ---- Ce que l'arme déchire derrière elle : deux rubans, la pale et le fanal, tendus entre les positions réelles
-var rubans: Array[Dictionary] = []
+var rubans: Array[Dictionary] = []; var poids: Poids; var balafres := {}
+func _course(pts: Array) -> float:                                       # chemin fait par le bout de l'arme : une traînée qui naît reste discrète
+	var l := 0.0
+	for i in range(1, pts.size()): l += (pts[i - 1][1] as Vector3).distance_to(pts[i][1])
+	return l
 func _sillons() -> void:
 	for k in 2:
 		var im := ImmediateMesh.new(); var mi := MeshInstance3D.new(); mi.mesh = im; mi.cast_shadow = 0; mi.top_level = true; mi.extra_cull_margin = 40.0; var ms: ShaderMaterial = mo.shader("sillon", {"force": 0.0}); mi.material_override = ms
-		if k == 1: ms.set_shader_parameter("teinte", Color("6fd4de") if teinte_sillon.a <= 0.0 else teinte_sillon)
-		elif teinte_sillon.a > 0.0: ms.set_shader_parameter("teinte", teinte_sillon)
+		ms.set_shader_parameter("teinte", Poids.TEINTES.get(fichier, Color("ffb45a"))); ms.set_shader_parameter("chaude", 1.0 if fichier in ["rondier", "veilleur"] else 0.0)
 		add_child(mi); mi.global_transform = Transform3D.IDENTITY; rubans.append({"im": im, "ma": ms, "pts": [], "f": 0.0, "n": mi})
 var vecu_r := 0.0
 func _bout_gauche() -> Array: return [fanal.global_position + Vector3.DOWN * 0.18, fanal.global_position + Vector3.DOWN * 0.62]
+func _fer_gauche() -> Array: return _bout_gauche() + [Vector3.UP, 0.0]      # ce qui s'embrase à gauche : pied, pointe, dos, courbure
 func _tracer(dt: float) -> void:
 	if gel <= 0.0: vecu_r += dt
 	var g := _g(); var actifs := [0.0, 0.0]
@@ -74,16 +78,16 @@ func _tracer(dt: float) -> void:
 		for a: Array in g.get("gauche", []): actifs[1] = maxf(actifs[1], smoothstep(float(a[0]) - 0.16, float(a[0]) - 0.04, t) * (1.0 - smoothstep(float(a[1]), float(a[1]) + 0.18, t)))
 		for a: Array in g.get("fanal", []): actifs[1] = maxf(actifs[1], smoothstep(float(a[0]) - 0.5, float(a[0]) - 0.1, t) * (1.0 - smoothstep(float(a[1]), float(a[1]) + 0.2, t)))
 	for k in 2:
-		var r: Dictionary = rubans[k]; var im: ImmediateMesh = r.im; var pts: Array = r.pts; var ici := [rame.global_transform * Vector3(0, LONG_RAME * 0.58, 0), rame.global_transform * (Vector3(0, LONG_RAME, 0) + LAME * 0.5)] if k == 0 else _bout_gauche()
+		var r: Dictionary = rubans[k]; var im: ImmediateMesh = r.im; var pts: Array = r.pts; var ici := [rame.global_transform * Vector3(0, LONG_RAME * CREUX, 0), rame.global_transform * (Vector3(0, LONG_RAME, 0) + LAME)] if k == 0 else _bout_gauche()
 		if gel <= 0.0:                                                       # entre deux images, l'arme a tourné : on refait l'arc, pas la corde
 			ici.append(vecu_r)
 			if k == 0: ici.append(rame.global_position); ici.append(rame.global_basis.get_rotation_quaternion())
 			if not pts.is_empty() and ((pts[-1][0] as Vector3).distance_to(ici[0]) > 7.0): pts.clear()      # l'arme a changé de main ou de place : ce n'est pas un coup
 			pts.append(ici)
-		while pts.size() > 2 and vecu_r - float(pts[0][2]) > (0.17 if k == 0 else 0.15): pts.pop_front()      # la traînée dure un instant, quelle que soit la fluidité
+		while pts.size() > 2 and vecu_r - float(pts[0][2]) > (0.25 if k == 0 else 0.22): pts.pop_front()      # la traînée dure un instant, quelle que soit la fluidité
 		r.f = maxf(actifs[k], float(r.f) - 5.0 * dt); (r.n as MeshInstance3D).visible = float(r.f) > 0.01 and pts.size() > 3; im.clear_surfaces(); if not (r.n as MeshInstance3D).visible: continue
-		(r.ma as ShaderMaterial).set_shader_parameter("force", float(r.f) * (0.62 if k == 0 else 0.40)); im.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP); var nb := pts.size()
-		var sommets: Array[Vector3] = []; var fin_ := clampi(100 / nb, 4, 22) if k == 0 else 4; var ech := rame.global_basis.get_scale().x; var l0 := Vector3(0, LONG_RAME * 0.58, 0) * ech; var l1 := (Vector3(0, LONG_RAME, 0) + LAME * 0.5) * ech
+		(r.ma as ShaderMaterial).set_shader_parameter("force", float(r.f) * (0.95 if k == 0 else 0.80) * smoothstep(0.3, 2.6, _course(pts))); im.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP); var nb := pts.size()
+		var sommets: Array[Vector3] = []; var fin_ := clampi(100 / nb, 4, 22) if k == 0 else 4; var ech := rame.global_basis.get_scale().x; var l0 := Vector3(0, LONG_RAME * CREUX, 0) * ech; var l1 := (Vector3(0, LONG_RAME, 0) + LAME) * ech
 		for i in (nb - 1) * fin_ + 1:
 			var x := i / float(fin_); var q := mini(int(x), nb - 2); var u := x - q; var a0: Array = pts[maxi(q - 1, 0)]; var a1: Array = pts[q]; var a2: Array = pts[q + 1]; var a3: Array = pts[mini(q + 2, nb - 1)]
 			if k == 0:                                                       # la position et la rotation de l'arme suivent chacune leur courbe : aucun angle, même quand elle va très vite
@@ -99,6 +103,8 @@ func _tracer(dt: float) -> void:
 				var som := cum[(i + w + 1) * 2 + h] - cum[(i - w) * 2 + h]
 				im.surface_set_uv(Vector2(i / (ln - 1.0), h)); im.surface_add_vertex(som / (2.0 * w + 1.0))
 		im.surface_end()
+		if k == 0 and etat == "frappe":
+			var av_ := g.get("arme", []) as Array; for i in av_.size(): if t >= float(av_[i][1]) - 0.02 and t < float(av_[i][1]) + 0.12 and not balafres.has(i): balafres[i] = true; poids.balafrer(li)
 func _maille(f: String) -> Mesh:
 	var s: Node = (load(f) as PackedScene).instantiate(); var l := s.find_children("*", "MeshInstance3D", true, false); if s is MeshInstance3D: l.push_front(s)
 	var me: Mesh = (l[0] as MeshInstance3D).mesh if not l.is_empty() else null; s.free(); return me
@@ -112,7 +118,7 @@ func _voir_coque(o: bool) -> void:                                       # la ba
 func milieu() -> Vector3: return sq.global_transform * sq.get_bone_global_pose(sq.find_bone("spine_02")).origin if visible else global_position + Vector3.UP * 2.6
 func vivant() -> bool: return etat in ["guette", "va", "frappe", "brise"]
 func ou_toucher(o: Vector3) -> Vector3: var v := (o - global_position) * Vector3(1, 0, 1); return global_position + v.normalized() * minf(1.1, v.length()) + Vector3.UP * 1.5      # la lame rencontre ses jambes, pas son cœur
-func ranger() -> void: etat = "loin"; visible = false; vagues.clear(); lueur.visible = false; or_.emitting = false; for x in maillons: x.visible = false; feu.light_energy = 0.0; j.geant_but = 0.0; combat.rendre(self)
+func ranger() -> void: poids.ranger(); etat = "loin"; visible = false; vagues.clear(); lueur.visible = false; or_.emitting = false; for x in maillons: x.visible = false; feu.light_energy = 0.0; j.geant_but = 0.0; combat.rendre(self)
 func masse() -> float: return 0.85 if combat.jeu.opt["doux"] else 1.0 + 0.04 * mini(niveau, 5)
 # ---- L'arrivée est jouée par « Outre » ; ici, seulement le corps
 func eveiller(p: Vector3, c: float) -> void: _poser_(p, c); etat = "arrive"; en_scene = true; ap.stop(); ap.play("c_eveil"); ap.seek(0.0, true); _armer(0.0)
@@ -120,7 +126,7 @@ func reprendre(p: Vector3, c: float) -> void: _poser_(p, c); etat = "guette"; en
 func _poser_(p: Vector3, c: float) -> void: global_position = p; y = p.y; cap = c; t = 0.0; visible = true; recul = Vector3.ZERO; gel = 0.0; geste = ""; fait = false; corps.rotation.y = c; fanal_p = p + Vector3.UP * 3.0; fanal_v = Vector3.ZERO; p_avant = []
 func commencer() -> void: en_scene = false; etat = "guette"; t = 0.0; repos = 0.35; ap.play("c_garde", 0.9)
 # ---- Son lieu et son entrée : trois plans. L'épave respire ; une main prend la rame ; il se soulève
-var clarte_heros := 0.9; var clarte_lampe := 1.0; var taille := 1.85; var clarte_boss := 1.0; var teinte_sillon := Color(0, 0, 0, 0); var recul_vue := 2.3; var teinte_lampe := Color("b4d8d6"); var teinte_plateau := Color(0.66, 0.78, 0.80); var pv_plein := 46.0; var POIDS_POSTURE := 15.0; var LAME := Vector3.ZERO      # LAME : le fer au bout du manche, s'il en a un (repère de l'arme)
+var clarte_heros := 0.9; var clarte_lampe := 1.0; var taille := 1.85; var clarte_boss := 1.0; var teinte_sillon := Color(0, 0, 0, 0); var recul_vue := 2.3; var teinte_lampe := Color("b4d8d6"); var teinte_plateau := Color(0.66, 0.78, 0.80); var pv_plein := 46.0; var POIDS_POSTURE := 15.0; var CREUX := 0.36; var LAME := Vector3.ZERO      # LAME : le fer au bout du manche, s'il en a un (repère de l'arme)
 func _cible() -> Vector3: return j.global_position                         # où il croit que tu es
 func lieu_() -> Node3D: return Greve.new()
 func plans() -> Array:
@@ -154,7 +160,7 @@ func _lancer(i: int) -> void:
 	derniere = i; phrase = PHRASES[i]; file = (phrase[1] as Array).duplicate(); ouverture = 0.0; etat = "va"; t = 0.0; agace = 0
 func _prochain(fondu: float) -> void:
 	geste = file.pop_front(); etat = "frappe"; t = 0.0; fait = false; repond = false; fini_ = false; haut_pied = 0.0; if geste == "c_rame": rame_t = maxf(vecu, 0.01)
-	touche_deja.clear(); chocs_faits = 0; p_avant = []; ap.stop() if fondu <= 0.0 else null; ap.play(geste, fondu); combat.jeu.so.jouer("arme", 1.0, 0.55); combat.jeu.so.jouer("inspire", 0.5, 0.6)
+	touche_deja.clear(); balafres.clear(); chocs_faits = 0; p_avant = []; ap.stop() if fondu <= 0.0 else null; ap.play(geste, fondu); combat.jeu.so.jouer("arme", 1.0, 0.55); combat.jeu.so.jouer("inspire", 0.5, 0.6)
 func _g() -> Dictionary: return GESTES.get(geste, {})
 func punir() -> void: if (j.global_position - global_position).length() > 7.0 and etat == "guette": combat.jeton = self; _lancer(4 if randf() < 0.6 else 3)
 func riposter() -> void:                                                  # il répond à qui l'insulte de trop près : le pied d'abord, sa règle si elle est due, sinon un enchaînement
@@ -207,7 +213,7 @@ func _onde(p: Vector3, f: float) -> void: if greve: greve.onde(p, f)
 func avancer(dt: float) -> void:
 	if etat == "loin": return
 	if gel > 0.0: gel -= dt; dt *= 0.06
-	vitesse = masse() * (1.14 if colere and etat == "frappe" else 1.0) * (float(_g().lent[1]) if etat == "frappe" and _g().has("lent") and t < float(_g().lent[0]) else 1.0); var dv := dt * (vitesse if etat == "frappe" else 1.0); t += dv; repos -= dt; vecu += dt
+	vitesse = masse() * (1.14 if colere and etat == "frappe" else 1.0) * (float(_g().lent[1]) if etat == "frappe" and _g().has("lent") and t < float(_g().lent[0]) else 1.0) * poids.tempo(); var dv := dt * (vitesse if etat == "frappe" else 1.0); t += dv; repos -= dt; vecu += dt
 	var v := (_cible() - global_position) * Vector3(1, 0, 1); var dist := v.length(); colle = colle + dt if dist < 2.8 else maxf(0.0, colle - dt * 0.6); var dir := v / maxf(dist, 0.01); var va := Vector3.ZERO; var tourne := 0.0; if etat not in ["brise", "felure", "fin"]: posture = maxf(0.0, posture - dt * 0.5)
 	corps.position.y = 0.0; tors = 0.0
 	match etat:
@@ -239,7 +245,7 @@ func avancer(dt: float) -> void:
 			var fv := (j.global_position - fp) * Vector3(1, 0, 1); if fv.length() < 1.0 and fv.length() > 0.02: j.global_position += fv.normalized() * minf(1.0 - fv.length(), dt * 6.0)
 	corps.rotation.y = cap + tors
 	if etat in ["guette", "va"]: _marcher(va, dt)
-	ap.advance(dt * (vitesse if etat == "frappe" else 1.0)); _armer(dt)
+	ap.advance(dt * (vitesse if etat == "frappe" else 1.0)); poids.peser(dt); _armer(dt); poids.bruler(dt)
 	if etat == "frappe":
 		if geste.ends_with("pied") and t < 0.80: for os: String in ["foot_l", "foot_r"]: if _os(os).y > haut_pied: haut_pied = _os(os).y; pied_leve = os
 		_juger()
@@ -263,7 +269,7 @@ func _vise_encore() -> float:
 	var ve := float(g.get("verrou", 1.0)); return 3.4 * smoothstep(ve, ve - 0.35, t) if geste != "c_rame" else (3.4 if t < 2.2 else 0.0)      # il se fige avant de frapper : se décaler tôt paie
 func _frapper(_dt: float, dist: float, dir: Vector3) -> Vector3:
 	ap.speed_scale = 1.0; var g := _g(); var va := Vector3.ZERO; var av := Vector3(sin(cap), 0, cos(cap)); var ch: Array = g.chocs
-	while chocs_faits < ch.size() and t >= float(ch[chocs_faits][0]): _choc_(String(ch[chocs_faits][1])); fait = fait or String(ch[chocs_faits][1]) not in ["tourbillon", "gronde"]; chocs_faits += 1
+	while chocs_faits < ch.size() and t >= float(ch[chocs_faits][0]): _choc_(String(ch[chocs_faits][1])); poids.choc(String(ch[chocs_faits][1])); fait = fait or String(ch[chocs_faits][1]) not in ["tourbillon", "gronde"]; chocs_faits += 1
 	var pre: float = _premier(); if t >= pre - 0.34 and not touche_deja.has("signal"): touche_deja["signal"] = true; combat.signal_(self)
 	if g.has("avance"):
 		var a: Array = g.avance; if t > float(a[0]) and t < float(a[1]): va = av * float(a[2]) * clampf((dist - float(a[3])) * 0.8, -0.62, 1.0) if float(a[3]) > 0.0 else av * float(a[2])
@@ -301,7 +307,7 @@ func _main(n: String) -> Vector3: return sq.global_transform * sq.get_bone_globa
 func _armer(dt: float) -> void:
 	var da := _dir_arme(); if clip_a != String(ap.current_animation): clip_a = String(ap.current_animation); clip_t = 0.0
 	clip_t += dt; var k := 1.0 if clip_t > 0.30 else 1.0 - exp(-16.0 * dt); dir_l = dir_l.slerp(da[0], k).normalized() if absf(dir_l.dot(da[0])) < 0.98 else (dir_l.lerp(da[0], k).normalized() if dir_l.dot(da[0]) > 0.0 else da[0]); gl_l = lerpf(gl_l, da[1], k)
-	var b := Basis(Vector3.UP, cap + tors); var ax := (b * dir_l).normalized(); var m := _main("hand_r"); var haut := Vector3.UP if absf(ax.y) < 0.95 else b * Vector3.BACK; var bz := ax.cross(haut).normalized(); var bx := ax.cross(bz)
+	var b := Basis(Vector3.UP, cap + tors); var ax := (b * (poids.tordu * dir_l)).normalized(); var m := _main("hand_r"); var haut := Vector3.UP if absf(ax.y) < 0.95 else b * Vector3.BACK; var bz := ax.cross(haut).normalized(); var bx := ax.cross(bz)
 	rame.global_transform = Transform3D(Basis(bx, ax, bx.cross(ax)) * Basis.from_scale(Vector3.ONE * K), m - ax * gl_l * K)
 	if etat == "fin" and t > 3.0:                                            # il ne la reprendra pas : elle reste couchée devant lui
 		if posee == Transform3D.IDENTITY: posee = rame.global_transform; combat.jeu.so.jouer("frappe_sol", 0.7, 0.8); _onde(rame.global_transform * Vector3(0, 0.8, 0), 0.6)
@@ -315,7 +321,7 @@ func _armer(dt: float) -> void:
 	lueur.visible = arme > 0.02; lueur.global_position = _ou_lueur(g); ml.set_shader_parameter("force", arme * 0.75); lueur.scale = Vector3.ONE * 0.75; hampe.global_transform = rame.global_transform
 	_pendre(dt); _tracer(dt)
 func _ou_lueur(g: Dictionary) -> Vector3: return _os(pied_leve) if geste.ends_with("pied") else rame.global_transform * Vector3(0, LONG_RAME * 0.9, 0) if not g.has("fanal") or g.has("arme") else fanal.global_position
-var posee := Transform3D.IDENTITY; var teinte_lisere := Color(1.0, 0.95, 0.86); var lisere := 0.9; var a_plat := false; var cap_adieu := INF; var fanal_cote := 1.0
+var posee := Transform3D.IDENTITY; var teinte_lisere := Color(1.0, 0.95, 0.86); var lisere := 1.25; var a_plat := false; var cap_adieu := INF; var fanal_cote := 1.0
 func ou_fanal() -> Vector3: return Vector3(global_position.x, centre.y, global_position.z) + Basis(Vector3.UP, cap) * Vector3(0.55 * fanal_cote, 0, 2.35)
 func _pendre(dt: float) -> void:
 	if etat == "fin":                                                      # il le pose dans la vase, debout, à portée de main
@@ -449,4 +455,4 @@ func _peindre_(dt: float) -> void:
 		if pr_ > -taille and pr_ < lh and ec < taille * 1.25: gene = 1.0
 	voile_ = move_toward(voile_, gene, dt * 6.0)
 	var li_ := Vector3(teinte_lisere.r, teinte_lisere.g, teinte_lisere.b) * lisere
-	for x in mats: x.set_shader_parameter("lisere", li_); x.set_shader_parameter("eclair", eclair); x.set_shader_parameter("chaleur", clampf(chaud + 0.5 * brule_vif, 0.0, 1.0)); x.set_shader_parameter("feu", fo * bat * (1.0 if not colere else 1.15)); x.set_shader_parameter("rendu", eteint_); x.set_shader_parameter("devant", Vector4(j.global_position.x, j.global_position.y + 0.95, j.global_position.z, 1.0 + voile_ if vivant() or etat == "felure" else 0.0))
+	for x in mats: x.set_shader_parameter("lisere", li_); x.set_shader_parameter("rage", poids.rage); x.set_shader_parameter("eclair", eclair); x.set_shader_parameter("chaleur", clampf(chaud + 0.5 * brule_vif, 0.0, 1.0)); x.set_shader_parameter("feu", fo * bat * (1.0 if not colere else 1.15)); x.set_shader_parameter("rendu", eteint_); x.set_shader_parameter("devant", Vector4(j.global_position.x, j.global_position.y + 0.95, j.global_position.z, 1.0 + voile_ if vivant() or etat == "felure" else 0.0))

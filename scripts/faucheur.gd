@@ -87,7 +87,8 @@ func _peindre_(dt: float) -> void:
 func _ou_lueur(g: Dictionary) -> Vector3:                                  # la lueur est toujours sur ce qui va frapper
 	var x := _premier(); var gauche: bool = geste == "d_lance"; for w: Array in g.get("gauche", []): gauche = gauche or geste == "d_rafale" and absf(float(w[0]) - x) < 0.01
 	return demi_g.global_transform * Vector3(0, LONG_RAME * 0.9, 0) if gauche else super(g)
-func _bout_gauche() -> Array: return [demi_g.global_transform * Vector3(0, LONG_RAME * 0.55, 0), demi_g.global_transform * Vector3(0, LONG_RAME, 0)] if colere else super()
+func _bout_gauche() -> Array: return [demi_g.global_transform * Vector3(0, LONG_RAME * 0.55, 0), demi_g.global_transform * (Vector3(0, LONG_RAME, 0) + LAME)] if colere else super()
+func _fer_gauche() -> Array: return [demi_g.global_transform * Vector3(0, LONG_RAME, 0), demi_g.global_transform * (Vector3(0, LONG_RAME, 0) + LAME * 1.05), demi_g.global_basis.y.normalized(), 0.13 * K] if colere else super()
 # ---- L'arme de gauche : la moitié rompue, ou la lame qui vole
 func _armer(dt: float) -> void:
 	super(dt)
@@ -97,7 +98,7 @@ func _armer(dt: float) -> void:
 	var a := String(ap.current_animation); var l: Array = arme_dirs.get(a, []); if l.is_empty(): return
 	var p: Array = l[clampi(int(ap.current_animation_position * 60.0), 0, l.size() - 1)]; if p.size() < 7: return
 	al_l = al_l.slerp(Vector3(p[4], p[5], p[6]).normalized(), 1.0 - exp(-40.0 * maxf(dt, 0.001))).normalized()
-	var ax := (Basis(Vector3.UP, cap + tors) * al_l).normalized(); var haut := Vector3.UP if absf(ax.y) < 0.95 else Vector3.BACK; var bz := ax.cross(haut).normalized(); var bx := ax.cross(bz); var m := _main("hand_l")
+	var ax := (Basis(Vector3.UP, cap + tors) * (poids.tordu * al_l)).normalized(); var haut := Vector3.UP if absf(ax.y) < 0.95 else Vector3.BACK; var bz := ax.cross(haut).normalized(); var bx := ax.cross(bz); var m := _main("hand_l")
 	if vol_t >= 0.0: _voler(dt, m); return
 	demi_g.global_transform = Transform3D(Basis(bx, ax, bx.cross(ax)) * Basis.from_scale(Vector3(K, K, -K)), m - ax * 0.06 * K)
 func _voler(dt: float, m: Vector3) -> void:                                # elle part, elle tourne, elle revient en tondant tout

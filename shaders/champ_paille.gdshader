@@ -19,9 +19,9 @@ void vertex() {
 	vec3 p; vec2 taille; vec3 axe;
 	vec3 vers;
 	if (sorte > 0.5) {                                                  // poussière
-		p = o + d * (0.4 + frein * (1.5 + 3.0 * g.y) * force) + vec3(VENT.x, 0.0, VENT.y) * t * 0.8 + vec3(0.0, 0.5 + g.z * 0.8 + t * 0.35, 0.0);
-		taille = vec2(1.0, 0.75) * (0.7 + t * 1.3) * (0.6 + 0.4 * force) * max(1.0, distance(CAMERA_POSITION_WORLD, p) / 18.0);
-		teinte = vec4(0.55, 0.40, 0.20, 0.42 * smoothstep(0.0, 0.1, age) * (1.0 - smoothstep(0.4, 1.6, age)));
+		p = o + d * (0.4 + frein * (1.5 + 3.0 * g.y) * force) + vec3(VENT.x, 0.0, VENT.y) * t * 0.8 + vec3(0.0, 0.25 + g.z * 0.45 + t * 0.22, 0.0);
+		taille = vec2(2.3, 0.62) * (0.7 + t * 1.5) * (0.6 + 0.4 * force) * max(1.0, distance(CAMERA_POSITION_WORLD, p) / 18.0);
+		teinte = vec4(0.40, 0.31, 0.19, 0.24 * smoothstep(0.0, 0.1, age) * (1.0 - smoothstep(0.4, 1.6, age)));
 		axe = vec3(0.0, 1.0, 0.0);
 	} else {
 		float vh = (2.0 + 7.0 * g.y) * (jet ? 1.4 : 1.0) * sqrt(force), vy = (3.0 + 9.0 * g.z) * sqrt(force);
@@ -45,7 +45,7 @@ void vertex() {
 void fragment() {
 	vec2 q = UV - 0.5;
 	float al;
-	if (sorte > 0.5) al = smoothstep(0.5, 0.05, length(q)) * smoothstep(0.25, 0.75, textureLod(bruit, UV * 0.2 + grainf, 0.0).b) * 1.7;
+	if (sorte > 0.5) { float u_ = clamp((temps - t0) / 1.6, 0.0, 1.0); vec2 w_ = UV * vec2(0.34, 0.15) + grainf; float n_ = textureLod(bruit, w_, 0.0).b * 0.6 + textureLod(bruit, w_ * 2.7 + 0.3, 0.0).g * 0.4; al = smoothstep(0.5, 0.0, length(q)) * smoothstep(0.30 + 0.32 * u_, 0.72 + 0.20 * u_, n_ + 0.12) * 1.8; }
 	else al = smoothstep(0.5, 0.2, abs(q.y)) * smoothstep(0.5, 0.25, abs(q.x));
 	ALBEDO = teinte.rgb;
 	ALPHA = clamp(teinte.a * al, 0.0, 1.0);

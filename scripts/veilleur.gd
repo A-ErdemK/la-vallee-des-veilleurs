@@ -112,19 +112,19 @@ func avancer(dt: float) -> void:
 	var bat := 0.92 + 0.08 * sin(vecu * 7.0) + 0.04 * sin(vecu * 23.0); var f := 0.0
 	if etat == "felure": f = 3.4 * smoothstep(1.6, 2.1, t) * (1.0 - 0.45 * smoothstep(2.3, 3.5, t))
 	elif etat == "fin": f = 1.8 * (1.0 - smoothstep(0.2, 2.6, t))
-	elif colere: f = 1.7 + (2.2 * smoothstep(0.3, 1.4, t) * smoothstep(4.4, 4.0, t) if geste == "d_phare" and etat == "frappe" else 0.0)
+	elif colere: f = (1.25 if etat != "brise" else 0.8) + (2.0 * smoothstep(0.3, 1.4, t) * smoothstep(4.4, 4.0, t) if geste == "d_phare" and etat == "frappe" else 0.0)
 	coeur.global_position = milieu() + Basis(Vector3.UP, cap) * Vector3(0, 0.1 * K, 0.42 * K); coeur.light_energy = f * bat
 func _peindre_(dt: float) -> void:
 	super(dt); var pl := 0.55
 	if etat == "arrive": pl = lerpf(0.9, 0.12, smoothstep(8.3, 8.6, t))
-	elif etat == "felure": pl = lerpf(0.1, 2.2, smoothstep(1.7, 2.15, t))
+	elif etat == "felure": pl = lerpf(0.1, 1.5, smoothstep(1.7, 2.15, t))
 	elif etat == "fin": pl = 1.2 * (1.0 - smoothstep(0.2, 2.6, t))
-	elif colere: pl = 1.25 + 0.15 * sin(vecu * 9.0) + 1.4 * ray_f
+	elif colere: pl = (0.72 if etat != "brise" else 0.46) + 0.08 * sin(vecu * 9.0) + 0.9 * ray_f
 	else: pl = 0.12
 	for x in mats: x.set_shader_parameter("feu", pl); x.set_shader_parameter("rendu", 0.0)
 	feu.light_energy = clarte_lampe * pl if not colere else 0.0
 	var te := teinte_sillon if not colere else BLANC; if etat == "frappe" and CINQ.has(geste): for q: Array in CINQ[geste]: if t >= float(q[0]): te = q[1]      # chaque coup porte la couleur de celui à qui il l'a appris
-	(rubans[0].ma as ShaderMaterial).set_shader_parameter("teinte", te); (rubans[1].ma as ShaderMaterial).set_shader_parameter("teinte", BLANC)
+	for m_: ShaderMaterial in [rubans[0].ma, rubans[1].ma, poids.fers[0].material_override, poids.fers[1].material_override]: m_.set_shader_parameter("teinte", te); m_.set_shader_parameter("chaude", 1.0 if colere else 0.0)
 func _choc_(g: String) -> void:
 	var so: Node = combat.jeu.so; var b := Basis(Vector3.UP, cap); var bout := rame.global_transform * Vector3(0, LONG_RAME * 0.95, 0); bout.y = centre.y
 	match g:

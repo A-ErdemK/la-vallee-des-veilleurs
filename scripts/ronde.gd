@@ -70,7 +70,7 @@ func ambiance() -> Environment:
 	_env.fog_density = 0.8
 	_env.fog_light_color = Color(0.21, 0.25, 0.34)
 	_env.fog_sky_affect = 0.0
-	return _env
+	return Poids.etalonner(_env, "ronde")
 
 # 0 : clair de lune ; 1 : la lune se voile, il reste le rouge des chandelles et la nappe bleue
 func humeur(x: float) -> void:

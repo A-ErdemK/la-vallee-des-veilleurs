@@ -49,7 +49,7 @@ vec3 ciel(vec3 d) {
 	c += vec3(0.20, 0.13, 0.060) * exp(-da * da * 2.5) * exp(-max(el - haut, 0.0) * 13.0) * ouvert;
 	c = mix(c, mix(vec3(0.34, 0.46, 0.72) * exp(-da * da * 2.0) + vec3(0.04, 0.06, 0.11), or_pale, ouvert), t);
 	// la nuit qui tombe
-	c = mix(c, c * vec3(0.45, 0.62, 1.0) + vec3(0.001, 0.003, 0.010), humeur * (1.0 - t));
+	c = mix(c, mix(vec3(0.0010, 0.0014, 0.0026), vec3(0.030, 0.036, 0.048), (1.0 - n) * (1.0 - 0.55 * smoothstep(0.1, 0.7, el))) + vec3(0.040, 0.046, 0.056) * ventre * exp(-el * 1.6) + c * 0.45, humeur * (1.0 - t));      // l'orage est d'ardoise, pas de bleu : les masses gardent leurs ventres
 	// les éclairs muets, loin derrière les collines
 	float e = mod(az - eclair_az + PI, TAU) - PI;
 	c += vec3(0.30, 0.38, 0.62) * eclair * exp(-e * e * 5.0) * exp(-el * 7.0) * (0.25 + 1.3 * ventre + 0.5 * (1.0 - n));

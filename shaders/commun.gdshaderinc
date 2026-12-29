@@ -7,7 +7,7 @@ global uniform sampler2D bruit : filter_linear_mipmap, repeat_enable;
 float vn(vec2 p) { return texture(bruit, p * 0.015625).r; }
 float fbm(vec2 p) { return texture(bruit, p * 0.015625).g; }
 global uniform sampler2D contact : filter_linear, repeat_disable;
-vec3 pese(float k) { return mix(vec3(1.0), vec3(0.34, 0.30, 0.42), k); }                  // ombre de contact, tirant sur le violet comme les ombres peintes
+vec3 pese(float k) { return mix(vec3(1.0), vec3(0.28, 0.28, 0.31), k); }                  // ombre de contact, tirant sur le violet comme les ombres peintes
 // le même bruit, mais lissé entre les points de l'image : ses pentes restent douces, donc pas de marches d'escalier dans les reflets
 float vnl(vec2 p) { vec2 q = p * 8.0 - 0.5, i = floor(q), u = q - i; return textureLod(bruit, (i + 0.5 + u * u * u * (u * (u * 6.0 - 15.0) + 10.0)) / 512.0, 0.0).r; }
 float vnv(vec2 p) { return textureLod(bruit, p * 0.015625, 0.0).r; }
@@ -29,9 +29,9 @@ float cendre(vec2 p) { return max(max(max(une_cendre(feu0, p), une_cendre(feu1, 
 vec3 en_cendre(vec3 c, float k) { return mix(c, (dot(c, vec3(0.3, 0.6, 0.1)) * 0.80 + 0.035) * vec3(1.02, 0.93, 1.10), k * 0.82); }
 vec3 herbe_couleur(vec2 p) {
 	float a = fbm(p * 0.021), b = vn(p * 0.11 + 4.0), c = vn(p * 0.007 + 9.0);
-	vec3 g = mix(L(vec3(0.33, 0.44, 0.20)), L(vec3(0.62, 0.62, 0.25)), smoothstep(0.32, 0.68, a));
-	g = mix(g, L(vec3(0.86, 0.66, 0.28)), smoothstep(0.55, 0.8, a * 0.7 + b * 0.35) * 0.75);
-	return en_cendre(mix(g, L(vec3(0.22, 0.42, 0.33)), smoothstep(0.55, 0.75, c) * 0.55), cendre(p));
+	vec3 g = mix(L(vec3(0.27, 0.31, 0.19)), L(vec3(0.50, 0.46, 0.28)), smoothstep(0.32, 0.68, a));
+	g = mix(g, L(vec3(0.66, 0.54, 0.34)), smoothstep(0.55, 0.8, a * 0.7 + b * 0.35) * 0.75);
+	return en_cendre(mix(g, L(vec3(0.21, 0.29, 0.26)), smoothstep(0.55, 0.75, c) * 0.55), cendre(p));
 }
 // les champs de veilleuses : une couleur par foyer (mêmes ellipses que Champs.LIEUX). ouv : 1 une fois l'onde du feu passée
 const vec4 CH[5] = { vec4(-20.0, 62.0, 23.0, 16.0), vec4(18.0, 13.0, 12.5, 17.0), vec4(74.0, -40.0, 19.0, 14.0), vec4(-80.0, -90.0, 23.0, 14.0), vec4(6.0, -52.0, 17.0, 11.0) };
