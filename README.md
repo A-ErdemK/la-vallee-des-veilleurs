@@ -13,7 +13,7 @@
 <p align="center">
   <a href="../../releases/latest"><img alt="Latest release" src="https://img.shields.io/badge/download-Windows-c8501e?style=for-the-badge"></a>
   <img alt="Godot 4.8" src="https://img.shields.io/badge/Godot-4.8-478cbf?style=for-the-badge&logo=godotengine&logoColor=white">
-  <img alt="Version 3.0.0" src="https://img.shields.io/badge/version-3.0.0-2b2b33?style=for-the-badge">
+  <img alt="Version 3.0.1" src="https://img.shields.io/badge/version-3.0.1-2b2b33?style=for-the-badge">
   <a href="LICENSE"><img alt="Code licence: MIT" src="https://img.shields.io/badge/code-MIT-2b2b33?style=for-the-badge"></a>
 </p>
 

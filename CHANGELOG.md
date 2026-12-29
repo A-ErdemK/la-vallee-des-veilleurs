@@ -2,6 +2,13 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## [3.0.1] - 2026-12-29
+
+### Fixed
+- The game no longer stays frozen in the background after it is closed. This works around a Godot 4.8 shutdown hang ([godotengine/godot#126038](https://github.com/godotengine/godot/issues/126038)); progress and settings are written first.
+- Health bars no longer cover the pause menu during a fight.
+- The equipment screen fits on screen when the large text option is on.
+
 ## [3.0.0] - 2026-12-29
 
 ### Changed

@@ -6,9 +6,10 @@ var petales := Petales.new(); var etat := "titre"; var haut_t := 0.0; var heure 
 const NIVEAUX := [["automatique", 0.0], ["maximale", 1.0], ["équilibrée", 0.8], ["légère", 0.65]]
 
 func _ready() -> void:
+	for f: String in _brouillons(): DirAccess.remove_absolute("user://vulkan/" + f)      # un cache resté à moitié écrit
 	OS.set_use_file_access_save_and_swap(true)                              # la partie s'écrit à côté puis remplace l'ancienne : une coupure n'efface rien
 	Input.joy_connection_changed.connect(func(_n: int, la: bool) -> void: if not la and Touches.manette and etat == "jeu" and not test: _pauser(true))
-	process_mode = Node.PROCESS_MODE_ALWAYS; test = "--test" in OS.get_cmdline_user_args(); get_tree().auto_accept_quit = true; Touches.installer(); Sons.bus(); ui.au_matin = not test and _lire(_ou()).get("lanterne", false) == true; ui.en_visite = visite; add_child(ui); ui.action.connect(_action); _lire_options()
+	process_mode = Node.PROCESS_MODE_ALWAYS; test = "--test" in OS.get_cmdline_user_args(); get_tree().auto_accept_quit = false; Touches.installer(); Sons.bus(); ui.au_matin = not test and _lire(_ou()).get("lanterne", false) == true; ui.en_visite = visite; add_child(ui); ui.action.connect(_action); _lire_options()
 	await get_tree().process_frame; await get_tree().process_frame
 	add_child(m); m.process_mode = Node.PROCESS_MODE_PAUSABLE; await m.batir_doux(ui.charge); j.monde = m; j.sac = sac; j.process_mode = Node.PROCESS_MODE_PAUSABLE; add_child(j); add_child(so); ui.so = so; j.bruit.connect(_bruit); j.position = Vector3(8, m.hauteur(8, 125) + 0.1, 125); j.dernier_sur = j.position; j.reset_physics_interpolation()
 	for i in range(1, 7):
@@ -60,7 +61,7 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif etat == "jeu" and e is InputEventMouseButton and e.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not test: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 var sac := Sac.new(); var pres_defi := -1
 func _sac(o: bool) -> void:                                               # l'équipement : le monde s'arrête le temps de choisir
-	combat.relacher(); etat = "sac" if o else "jeu"; get_tree().paused = o; so.jouer("clic", 0.7); sac.ouvrir(o); ui.feux.visible = not o; for c in [ui.conseil, ui.invite, ui.phrase]: c.scale = Vector2.ZERO if o else Vector2.ONE
+	combat.relacher(); etat = "sac" if o else "jeu"; get_tree().paused = o; so.jouer("clic", 0.7); ui.ouverte = o; ui.grossir(); sac.ouvrir(o); ui.feux.visible = not o; for c in [ui.conseil, ui.invite, ui.phrase]: c.scale = Vector2.ZERO if o else Vector2.ONE
 	combat.barre.visible = not o; Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if o or test else Input.MOUSE_MODE_CAPTURED; if not o: _sauver()
 func _photo() -> void:                                                    # seulement quand il a la main : ni film, ni chute, ni entrée de boss
 	if etat != "jeu" or not j.actif: return
@@ -85,7 +86,14 @@ func _notification(w: int) -> void:
 	if w == NOTIFICATION_WM_WINDOW_FOCUS_OUT and etat == "jeu" and not test: _pauser(true)
 	if w == NOTIFICATION_WM_WINDOW_FOCUS_OUT: absent = true
 	if w == NOTIFICATION_WM_WINDOW_FOCUS_IN: absent = false
-	if w == NOTIFICATION_WM_CLOSE_REQUEST and etat not in ["titre", "reglages"]: _sauver()
+	if w == NOTIFICATION_WM_CLOSE_REQUEST:
+		if pret and etat not in ["titre", "reglages"]: _sauver()
+		_partir()
+func _partir() -> void:                                                    # Godot 4.8 reste parfois figé en se fermant (godotengine/godot#126038) : tout est écrit, on arrête net
+	var de := Time.get_ticks_msec()
+	while _brouillons().size() > 0 and Time.get_ticks_msec() - de < 1500: OS.delay_msec(20)      # la carte graphique finit d'écrire son cache
+	OS.kill(OS.get_process_id())
+func _brouillons() -> Array: return Array(DirAccess.get_files_at("user://vulkan")).filter(func(f: String) -> bool: return f.ends_with(".tmp")) if DirAccess.dir_exists_absolute("user://vulkan") else []
 func _trouve() -> String:                                                 # la dernière page ne dit que ce qui a été trouvé, jamais ce qui manque
 	var l: Array[String] = []
 	for x: Array in [[lucioles.pris(), lucioles.total(), "luciole", "lucioles", "Toutes les lucioles"], [petits.ordre.size(), Petits.LIEUX.size(), "petit veilleur réveillé", "petits veilleurs réveillés", "Tous les petits veilleurs"], [crosses.ordre.size(), crosses.total(), "arbre-crosse rallumé", "arbres-crosses rallumés", "Tous les arbres-crosses"]]:
@@ -97,7 +105,7 @@ func _bilan() -> Array:
 func _reglages(o: bool) -> void:                                          # les mêmes réglages, avant même de jouer
 	etat = "reglages" if o else "titre"; t_titre = maxf(t_titre, 0.0); ui.but_p.text = ui.le_but(_nb(), fini).replace("\n", " "); ui.allumes = _nb(); ui.ouvrir_pause(o, _bilan() if _nb() > 0 else [], true, _nb() == 0); ui.fondu(ui.titre, 0.0 if o else 1.0, 0.2)
 func oeil_() -> Basis: return get_viewport().get_camera_3d().global_basis
-func _pauser(o: bool) -> void: combat.relacher(); ui.but_p.text = ui.le_but(_nb(), fini).replace("\n", " "); etat = "pause" if o else ("cine" if filme else "jeu"); get_tree().paused = o; ui.allumes = _nb(); ui.ouvrir_pause(o, _bilan() if o else []); Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if o or test else Input.MOUSE_MODE_CAPTURED; if o: _sauver()
+func _pauser(o: bool) -> void: combat.relacher(); ui.but_p.text = ui.le_but(_nb(), fini).replace("\n", " "); etat = "pause" if o else ("cine" if filme else "jeu"); get_tree().paused = o; ui.allumes = _nb(); ui.ouvrir_pause(o, _bilan() if o else []); combat.barre.visible = not o; Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if o or test else Input.MOUSE_MODE_CAPTURED; if o: _sauver()
 
 func _commencer() -> void:
 	etat = "entree"; so.jouer("clic", 0.8); ui.fondu(ui.titre, 0.0, 0.8); Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if not test else Input.MOUSE_MODE_VISIBLE; j.lacet = 0.0
@@ -429,7 +437,7 @@ func _action(a: String) -> void:
 			else: DirAccess.remove_absolute(ProjectSettings.globalize_path("user://partie.json")); _relancer()
 		"quitter":
 			if etat != "reglages": _sauver()
-			get_tree().quit()
+			_ecrire("user://options.json", opt); _partir()
 	_ecrire("user://options.json", opt)
 func _appliquer() -> void:
 	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Musique"), linear_to_db(maxf(0.001, float(opt["musique"]) * 0.9))); so.fort_effets = linear_to_db(maxf(0.001, float(opt["effets"]))); AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Voix"), linear_to_db(maxf(0.001, float(opt["voix"])))); j.sensi = lerpf(0.0006, 0.0050, float(opt["souris"])); j.secoue = float(opt["secousse"]); j.sensations = float(opt["vitesse"]); vol.force = float(opt["vitesse"]); Touches.force = minf(1.0, float(opt["secousse"])); j.sens_y = -1.0 if opt["inverse"] else 1.0; ui.regl["inverse"].text = "Oui" if opt["inverse"] else "Non"; j.combats = bool(opt["combats"]); ui.regl["combats"].text = "Aucun" if not opt["combats"] else ("Doux" if opt["doux"] else "Normaux"); ui.regl["eclats"].text = "Oui" if opt["eclats"] else "Non"
